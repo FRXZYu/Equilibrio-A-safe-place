@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Perfil completo del usuario, evaluación de equilibrio, preferencias y estado de cuenta.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID del usuario." },
+        "email": { "type": "string", "description": "Correo electrónico asociado a la cuenta." },
+        "name": { "type": "string", "description": "Nombre del usuario." },
+        "photoUri": { "type": "string", "description": "URI de la foto de perfil." },
+        "photoBase64": { "type": "string", "description": "Miniatura JPEG en Base64 de la foto de perfil para restauración tras reinstalación." },
+        "birthDate": { "type": "string", "description": "Fecha de nacimiento del usuario (dd/MM/yyyy)." },
+        "zodiacSign": { "type": "string", "description": "Signo zodiacal." },
+        "zodiacSymbol": { "type": "string", "description": "Símbolo del signo zodiacal." },
+        "monthlyGoal": { "type": "string", "description": "Meta mensual del usuario." },
+        "chosenFocusDimensions": { "type": "array", "description": "Índices de dimensiones elegidas como enfoque." },
+        "currentScores": { "type": "object", "description": "Puntuaciones actuales de las 6 dimensiones." },
+        "previousScores": { "type": "object", "description": "Puntuaciones anteriores de las 6 dimensiones." },
+        "profileCompleted": { "type": "boolean", "description": "Indica si el onboarding del perfil está completo." },
+        "assessmentCompleted": { "type": "boolean", "description": "Indica si el cuestionario inicial está completo." },
+        "assessmentLastUpdatedMillis": { "type": "integer", "description": "Marca de tiempo de la última evaluación." },
+        "savedMissionIds": { "type": "array", "description": "IDs de misiones guardadas para después." },
+        "acceptedWeeklyChallengeId": { "type": "string", "description": "ID del reto semanal aceptado." },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "firstDayOfWeek": { "type": "string", "enum": ["MONDAY", "SUNDAY"] },
+        "dailyGoalCount": { "type": "integer", "description": "Objetivo diario de misiones (1 a 6)." },
+        "confirmHabitCompletion": { "type": "boolean", "description": "Confirmación antes de completar un hábito." },
+        "lastGoalChangeReason": { "type": "string", "description": "Motivo del último cambio de meta mensual." },
+        "equippedThemeId": { "type": "string", "description": "ID del tema de acento equipado." },
+        "equippedFrameId": { "type": "string", "description": "ID del marco de avatar equipado." },
+        "dailyReminderEnabled": { "type": "boolean" },
+        "dailyReminderHour": { "type": "integer" },
+        "dailyReminderMinute": { "type": "integer" },
+        "streakGuardianEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "uid",
+        "email",
+        "name",
+        "monthlyGoal",
+        "chosenFocusDimensions",
+        "profileCompleted",
+        "assessmentCompleted",
+        "savedMissionIds",
+        "themeMode",
+        "firstDayOfWeek",
+        "dailyGoalCount",
+        "confirmHabitCompletion",
+        "lastGoalChangeReason",
+        "dailyReminderEnabled",
+        "dailyReminderHour",
+        "dailyReminderMinute",
+        "streakGuardianEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomMission": {
+      "title": "CustomMission",
+      "description": "Misión o hábito personalizado creado por el usuario.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "missionId": { "type": "string" },
+        "dimensionIndex": { "type": "integer" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "benefit": { "type": "string" },
+        "durationLabel": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "frequency": { "type": "string" },
+        "habit": { "type": "boolean" },
+        "expReward": { "type": "integer" },
+        "difficulty": { "type": "string" },
+        "habitDays": { "type": "string" },
+        "habitEndRule": { "type": "string" },
+        "habitRepeatWeeks": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "missionId",
+        "dimensionIndex",
+        "title",
+        "description",
+        "benefit",
+        "durationLabel",
+        "durationMinutes",
+        "frequency",
+        "habit",
+        "expReward",
+        "difficulty",
+        "habitDays",
+        "habitEndRule",
+        "createdAtMillis",
+        "updatedAt"
+      ]
+    },
+    "MissionCompletion": {
+      "title": "MissionCompletion",
+      "description": "Registro histórico de una misión completada con valoración y reflexión.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "missionId": { "type": "string" },
+        "dimensionIndex": { "type": "integer" },
+        "date": { "type": "string" },
+        "helpfulRating": { "type": "string" },
+        "reflectionNote": { "type": "string" },
+        "completedAtMillis": { "type": "integer" },
+        "expAwarded": { "type": "integer" },
+        "countsTowardDailyCap": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "missionId",
+        "dimensionIndex",
+        "date",
+        "reflectionNote",
+        "completedAtMillis",
+        "expAwarded",
+        "countsTowardDailyCap",
+        "updatedAt"
+      ]
+    },
+    "StreakFreeze": {
+      "title": "StreakFreeze",
+      "description": "Registro de protección de racha diaria.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "expSpent": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "expSpent", "createdAtMillis", "updatedAt"]
+    },
+    "DailyPlanEntry": {
+      "title": "DailyPlanEntry",
+      "description": "Entrada del plan diario personalizado.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "slotIndex": { "type": "integer" },
+        "missionId": { "type": "string" },
+        "dimensionIndex": { "type": "integer" },
+        "wasSwapped": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "slotIndex", "missionId", "dimensionIndex", "wasSwapped", "updatedAt"]
+    },
+    "CosmeticUnlock": {
+      "title": "CosmeticUnlock",
+      "description": "Cosmético desbloqueado gastando EXP en la tienda.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cosmeticId": { "type": "string" },
+        "expSpent": { "type": "integer" },
+        "unlockedAtMillis": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cosmeticId", "expSpent", "unlockedAtMillis", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Documento principal del usuario con perfil, puntuaciones y preferencias."
+    },
+    "/users/{userId}/customMissions/{missionId}": {
+      "schema": { "$ref": "#/entities/CustomMission" },
+      "description": "Misiones y hábitos personalizados creados por el usuario."
+    },
+    "/users/{userId}/completions/{completionId}": {
+      "schema": { "$ref": "#/entities/MissionCompletion" },
+      "description": "Historial de acciones completadas, EXP y reflexiones."
+    },
+    "/users/{userId}/streakFreezes/{freezeDate}": {
+      "schema": { "$ref": "#/entities/StreakFreeze" },
+      "description": "Congelaciones de racha canjeadas por el usuario."
+    },
+    "/users/{userId}/dailyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/DailyPlanEntry" },
+      "description": "Plan diario generado para cada fecha."
+    },
+    "/users/{userId}/cosmetics/{cosmeticId}": {
+      "schema": { "$ref": "#/entities/CosmeticUnlock" },
+      "description": "Cosméticos desbloqueados por el usuario con su EXP."
+    }
+  }
+}

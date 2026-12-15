@@ -1,0 +1,313 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.uid is string && data.uid == userId && data.uid == request.auth.uid && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             (!('photoUri' in data) || (data.photoUri is string && data.photoUri.size() <= 1000)) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 150000)) &&
+             (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 20)) &&
+             (!('zodiacSign' in data) || (data.zodiacSign is string && data.zodiacSign.size() <= 40)) &&
+             (!('zodiacSymbol' in data) || (data.zodiacSymbol is string && data.zodiacSymbol.size() <= 10)) &&
+             data.monthlyGoal is string && data.monthlyGoal.size() >= 1 && data.monthlyGoal.size() <= 400 &&
+             data.chosenFocusDimensions is list && data.chosenFocusDimensions.size() <= 6 &&
+               (data.chosenFocusDimensions.size() == 0 || data.chosenFocusDimensions[0] is int) &&
+             (!('currentScores' in data) || (data.currentScores is map && data.currentScores.size() <= 6)) &&
+             (!('previousScores' in data) || (data.previousScores is map && data.previousScores.size() <= 6)) &&
+             data.profileCompleted is bool &&
+             data.assessmentCompleted is bool &&
+             (!('assessmentLastUpdatedMillis' in data) || (data.assessmentLastUpdatedMillis is int && data.assessmentLastUpdatedMillis >= 0)) &&
+             data.savedMissionIds is list && data.savedMissionIds.size() <= 200 &&
+               (data.savedMissionIds.size() == 0 || data.savedMissionIds[0] is string) &&
+             (!('acceptedWeeklyChallengeId' in data) || (data.acceptedWeeklyChallengeId is string && data.acceptedWeeklyChallengeId.size() <= 128)) &&
+             data.themeMode is string && data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.firstDayOfWeek is string && data.firstDayOfWeek in ['MONDAY', 'SUNDAY'] &&
+             data.dailyGoalCount is int && data.dailyGoalCount >= 1 && data.dailyGoalCount <= 6 &&
+             data.confirmHabitCompletion is bool &&
+             data.lastGoalChangeReason is string && data.lastGoalChangeReason.size() <= 400 &&
+             (!('equippedThemeId' in data) || (data.equippedThemeId is string && data.equippedThemeId.size() >= 1 && data.equippedThemeId.size() <= 60)) &&
+             (!('equippedFrameId' in data) || (data.equippedFrameId is string && data.equippedFrameId.size() >= 1 && data.equippedFrameId.size() <= 60)) &&
+             data.dailyReminderEnabled is bool &&
+             data.dailyReminderHour is int && data.dailyReminderHour >= 0 && data.dailyReminderHour <= 23 &&
+             data.dailyReminderMinute is int && data.dailyReminderMinute >= 0 && data.dailyReminderMinute <= 59 &&
+             data.streakGuardianEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomMission(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.missionId is string && data.missionId.size() >= 1 && data.missionId.size() <= 128 &&
+             data.dimensionIndex is int && data.dimensionIndex >= 0 && data.dimensionIndex <= 5 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 600 &&
+             data.benefit is string && data.benefit.size() <= 300 &&
+             data.durationLabel is string && data.durationLabel.size() >= 1 && data.durationLabel.size() <= 40 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+             data.frequency is string && data.frequency.size() >= 1 && data.frequency.size() <= 40 &&
+             data.habit is bool &&
+             data.expReward is int && data.expReward >= 0 && data.expReward <= 500 &&
+             data.difficulty is string && data.difficulty.size() >= 1 && data.difficulty.size() <= 40 &&
+             data.habitDays is string && data.habitDays.size() <= 100 &&
+             data.habitEndRule is string && data.habitEndRule.size() <= 80 &&
+             (!('habitRepeatWeeks' in data) || (data.habitRepeatWeeks is int && data.habitRepeatWeeks >= 1 && data.habitRepeatWeeks <= 8)) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCompletion(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.missionId is string && data.missionId.size() >= 1 && data.missionId.size() <= 128 &&
+             data.dimensionIndex is int && data.dimensionIndex >= 0 && data.dimensionIndex <= 5 &&
+             data.date is string && data.date.size() == 10 &&
+             (!('helpfulRating' in data) || (data.helpfulRating is string && data.helpfulRating.size() <= 30)) &&
+             data.reflectionNote is string && data.reflectionNote.size() <= 1000 &&
+             data.completedAtMillis is int && data.completedAtMillis >= 0 &&
+             data.expAwarded is int && data.expAwarded >= 0 && data.expAwarded <= 500 &&
+             data.countsTowardDailyCap is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStreakFreeze(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.date is string && data.date.size() == 10 &&
+             data.expSpent is int && data.expSpent >= 0 && data.expSpent <= 1000 &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyPlan(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.date is string && data.date.size() == 10 &&
+             data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 10 &&
+             data.missionId is string && data.missionId.size() >= 1 && data.missionId.size() <= 128 &&
+             data.dimensionIndex is int && data.dimensionIndex >= 0 && data.dimensionIndex <= 5 &&
+             data.wasSwapped is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'uid', 'email', 'name', 'monthlyGoal',
+                         'chosenFocusDimensions', 'profileCompleted', 'assessmentCompleted',
+                         'savedMissionIds', 'themeMode', 'firstDayOfWeek', 'dailyGoalCount',
+                         'confirmHabitCompletion', 'lastGoalChangeReason', 'dailyReminderEnabled',
+                         'dailyReminderHour', 'dailyReminderMinute', 'streakGuardianEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'uid', 'email', 'name', 'photoUri', 'photoBase64', 'birthDate',
+                         'zodiacSign', 'zodiacSymbol', 'monthlyGoal',
+                         'chosenFocusDimensions', 'currentScores', 'previousScores', 'profileCompleted',
+                         'assessmentCompleted', 'assessmentLastUpdatedMillis',
+                         'savedMissionIds', 'acceptedWeeklyChallengeId',
+                         'themeMode', 'firstDayOfWeek', 'dailyGoalCount', 'confirmHabitCompletion',
+                         'lastGoalChangeReason', 'equippedThemeId', 'equippedFrameId',
+                         'dailyReminderEnabled', 'dailyReminderHour',
+                         'dailyReminderMinute', 'streakGuardianEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserAccount(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming(), userId) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email', 'name', 'photoUri', 'photoBase64', 'birthDate',
+                         'zodiacSign', 'zodiacSymbol', 'monthlyGoal',
+                         'chosenFocusDimensions', 'currentScores', 'previousScores', 'profileCompleted',
+                         'assessmentCompleted', 'assessmentLastUpdatedMillis',
+                         'savedMissionIds', 'acceptedWeeklyChallengeId',
+                         'themeMode', 'firstDayOfWeek', 'dailyGoalCount', 'confirmHabitCompletion',
+                         'lastGoalChangeReason', 'equippedThemeId', 'equippedFrameId',
+                         'dailyReminderEnabled', 'dailyReminderHour',
+                         'dailyReminderMinute', 'streakGuardianEnabled', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /customMissions/{missionId} {
+        allow get: if isOwner(userId) && isValidId(missionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(missionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'missionId', 'dimensionIndex', 'title', 'description',
+                           'benefit', 'durationLabel', 'durationMinutes', 'frequency', 'habit',
+                           'expReward', 'difficulty', 'habitDays', 'habitEndRule',
+                           'createdAtMillis', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'missionId', 'dimensionIndex', 'title', 'description',
+                           'benefit', 'durationLabel', 'durationMinutes', 'frequency', 'habit',
+                           'expReward', 'difficulty', 'habitDays', 'habitEndRule',
+                           'habitRepeatWeeks', 'createdAtMillis', 'updatedAt'
+                         ]) &&
+                         isValidCustomMission(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(missionId) &&
+                         isValidCustomMission(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'missionId', 'dimensionIndex', 'title', 'description', 'benefit',
+                           'durationLabel', 'durationMinutes', 'frequency', 'habit', 'expReward',
+                           'difficulty', 'habitDays', 'habitEndRule', 'habitRepeatWeeks',
+                           'createdAtMillis', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(missionId);
+      }
+
+      match /completions/{completionId} {
+        allow get: if isOwner(userId) && isValidId(completionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(completionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'missionId', 'dimensionIndex', 'date',
+                           'reflectionNote', 'completedAtMillis', 'expAwarded',
+                           'countsTowardDailyCap', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'missionId', 'dimensionIndex', 'date', 'helpfulRating',
+                           'reflectionNote', 'completedAtMillis', 'expAwarded',
+                           'countsTowardDailyCap', 'updatedAt'
+                         ]) &&
+                         isValidCompletion(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(completionId) &&
+                         isValidCompletion(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'missionId', 'dimensionIndex', 'date', 'helpfulRating',
+                           'reflectionNote', 'completedAtMillis', 'expAwarded',
+                           'countsTowardDailyCap', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(completionId);
+      }
+
+      match /streakFreezes/{freezeDate} {
+        allow get: if isOwner(userId) && isValidId(freezeDate);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(freezeDate) &&
+                         incoming().keys().hasAll([
+                           'userId', 'date', 'expSpent', 'createdAtMillis', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'date', 'expSpent', 'createdAtMillis', 'updatedAt'
+                         ]) &&
+                         isValidStreakFreeze(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(freezeDate) &&
+                         isValidStreakFreeze(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'date', 'expSpent', 'createdAtMillis', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(freezeDate);
+      }
+
+      match /dailyPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'date', 'slotIndex', 'missionId',
+                           'dimensionIndex', 'wasSwapped', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'date', 'slotIndex', 'missionId',
+                           'dimensionIndex', 'wasSwapped', 'updatedAt'
+                         ]) &&
+                         isValidDailyPlan(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         isValidDailyPlan(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'date', 'slotIndex', 'missionId',
+                           'dimensionIndex', 'wasSwapped', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /cosmetics/{cosmeticId} {
+        allow get: if isOwner(userId) && isValidId(cosmeticId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(cosmeticId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'cosmeticId', 'expSpent', 'unlockedAtMillis', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'cosmeticId', 'expSpent', 'unlockedAtMillis', 'updatedAt'
+                         ]) &&
+                         incoming().userId is string && incoming().userId == userId &&
+                         incoming().cosmeticId is string && incoming().cosmeticId.size() >= 1 && incoming().cosmeticId.size() <= 80 &&
+                         incoming().expSpent is int && incoming().expSpent >= 0 && incoming().expSpent <= 5000 &&
+                         incoming().unlockedAtMillis is int && incoming().unlockedAtMillis >= 0 &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(cosmeticId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().cosmeticId is string && incoming().cosmeticId.size() >= 1 && incoming().cosmeticId.size() <= 80 &&
+                         incoming().expSpent is int && incoming().expSpent >= 0 && incoming().expSpent <= 5000 &&
+                         incoming().unlockedAtMillis is int && incoming().unlockedAtMillis >= 0 &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'cosmeticId', 'expSpent', 'unlockedAtMillis', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(cosmeticId);
+      }
+    }
+  }
+}
