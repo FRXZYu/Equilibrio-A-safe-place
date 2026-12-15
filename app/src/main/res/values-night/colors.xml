@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="equilibrio_canvas">#FF0B0B0B</color>
+    <color name="equilibrio_surface_card">#FF141414</color>
+    <color name="equilibrio_border">#FF272727</color>
+    <color name="equilibrio_text_primary">#FFF5F3EF</color>
+    <color name="equilibrio_text_secondary">#FFA8A5A0</color>
+    <color name="equilibrio_accent_flame">#FF7FA88F</color>
+
+    <color name="equilibrio_widget_bg">#FF141414</color>
+    <color name="equilibrio_widget_hex_grid">#FF272727</color>
+    <color name="equilibrio_widget_hex_fill">#387FA88F</color>
+    <color name="equilibrio_widget_hex_stroke">#FFF5F3EF</color>
+    <color name="equilibrio_widget_streak_pill_bg">#FF1A221D</color>
+    <color name="equilibrio_widget_streak_text">#FF7FA88F</color>
+</resources>
