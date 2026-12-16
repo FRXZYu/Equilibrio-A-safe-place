@@ -20,6 +20,10 @@ interface DailyPlanDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertPlanEntries(entries: List<DailyPlanEntity>)
 
+  /** Merge desde la nube: conserva el plan local para una fecha/slot ya existente. */
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertPlanEntriesIgnoringExisting(entries: List<DailyPlanEntity>)
+
   @Query(
     "UPDATE daily_plan SET missionId = :newMissionId, dimensionIndex = :newDimensionIndex, wasSwapped = 1 " +
       "WHERE date = :date AND slotIndex = :slotIndex"

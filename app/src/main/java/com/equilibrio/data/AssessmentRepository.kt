@@ -650,4 +650,20 @@ class AssessmentRepository(context: Context) {
       )
     )
   }
+
+  /**
+   * Fusiona los datos de la nube sin pisar lo local más reciente.
+   *
+   * Si este dispositivo tiene una evaluación más nueva que la nube, no se
+   * sobrescribe nada: el merge de Room (unión por clave) conserva el resto y
+   * luego se sube el estado fusionado. Si la nube es más nueva (o no hay datos
+   * locales), se restaura como antes.
+   */
+  fun mergeUserDataFromCloud(cloudData: Map<String, Any>) {
+    val localUpdated = readAssessmentLastUpdatedMillis()
+    val cloudUpdated = (cloudData["assessmentLastUpdatedMillis"] as? Number)?.toLong() ?: 0L
+    if (localUpdated > 0L && localUpdated >= cloudUpdated) return
+    resetAssessment()
+    restoreUserDataFromCloud(cloudData)
+  }
 }

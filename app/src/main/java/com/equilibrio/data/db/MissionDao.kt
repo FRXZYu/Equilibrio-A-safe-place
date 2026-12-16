@@ -23,6 +23,10 @@ interface MissionDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertCustomMissions(missions: List<MissionEntity>)
 
+  /** Merge desde la nube: conserva la copia local si la misión ya existe. */
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertCustomMissionsIgnoringExisting(missions: List<MissionEntity>)
+
   @Query("DELETE FROM custom_missions WHERE id = :id")
   suspend fun deleteCustomMissionById(id: String)
 

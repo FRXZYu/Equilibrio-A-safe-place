@@ -2274,6 +2274,13 @@ private fun UpdatesBottomSheetContent() {
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
               )
             }
+
+            Text(
+              text = "Si Play Protect pide analizar la app, elige «Instalar sin analizar». Es normal en apps fuera de Play: el APK ya se verificó con su checksum.",
+              style = MaterialTheme.typography.bodySmall,
+              color = eqColors.textSecondary,
+              modifier = Modifier.testTag("updater_play_protect_hint")
+            )
           }
 
           is AppUpdateState.Downloading -> {
@@ -2491,7 +2498,7 @@ private fun AboutBottomSheetContent() {
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-          text = "Hecha con cariño para tu equilibrio.",
+          text = "Equilibrio está exclusivamente hecha para Kirenia Gutiérrez. Con amor, Juan Burdick",
           style = MaterialTheme.typography.titleLarge.copy(
             fontFamily = EditorialSerif,
             fontSize = 20.sp,
@@ -2505,7 +2512,7 @@ private fun AboutBottomSheetContent() {
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-          text = "Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Hecho con calma y detalle",
+          text = "Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
           style = MaterialTheme.typography.bodySmall,
           color = eqColors.textSecondary,
           textAlign = TextAlign.Center

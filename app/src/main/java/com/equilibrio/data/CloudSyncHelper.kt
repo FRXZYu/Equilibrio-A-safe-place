@@ -304,30 +304,35 @@ object CloudSyncHelper : CloudSyncGateway {
     val assessmentRepo = AssessmentRepository(appContext)
     val db = AppDatabase.getInstance(appContext)
 
-    assessmentRepo.resetAssessment()
-    assessmentRepo.restoreUserDataFromCloud(backup.userData)
+    // Nunca borra datos locales: el perfil solo se restaura si la nube es más
+    // reciente, y las tablas se fusionan por clave conservando lo que ya hay.
+    assessmentRepo.mergeUserDataFromCloud(backup.userData)
 
     db.withTransaction {
-      db.missionDao().deleteAllCustomMissions()
-      db.completionDao().deleteAllCompletions()
-      db.streakFreezeDao().deleteAllFreezes()
-      db.dailyPlanDao().deleteAllPlans()
-      db.cosmeticDao().deleteAllUnlocks()
-
       if (backup.customMissions.isNotEmpty()) {
-        db.missionDao().insertCustomMissions(backup.customMissions)
-      }
-      if (backup.completions.isNotEmpty()) {
-        db.completionDao().insertCompletions(backup.completions)
+        db.missionDao().insertCustomMissionsIgnoringExisting(backup.customMissions)
       }
       if (backup.streakFreezes.isNotEmpty()) {
-        db.streakFreezeDao().insertFreezes(backup.streakFreezes)
+        db.streakFreezeDao().insertFreezesIgnoringExisting(backup.streakFreezes)
       }
       if (backup.dailyPlans.isNotEmpty()) {
-        db.dailyPlanDao().insertPlanEntries(backup.dailyPlans)
+        db.dailyPlanDao().insertPlanEntriesIgnoringExisting(backup.dailyPlans)
       }
       if (backup.cosmetics.isNotEmpty()) {
+        // insertUnlocks ya usa OnConflictStrategy.IGNORE
         db.cosmeticDao().insertUnlocks(backup.cosmetics)
+      }
+      if (backup.completions.isNotEmpty()) {
+        // completions tiene id autogenerado: deduplicar por (missionId, date)
+        val existing = db.completionDao().getAllCompletionsOnce()
+          .map { it.missionId to it.date }
+          .toSet()
+        val missing = backup.completions
+          .filter { (it.missionId to it.date) !in existing }
+          .map { it.copy(id = 0) }
+        if (missing.isNotEmpty()) {
+          db.completionDao().insertCompletions(missing)
+        }
       }
     }
 

@@ -40,7 +40,12 @@ jobs:
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=2.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
-      - name: Build debug APK
+      - name: Build release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/debug.keystore
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           sed -i "/foojay-resolver-convention/d" settings.gradle.kts
@@ -48,7 +53,7 @@ jobs:
           sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${{ steps.ver.outputs.name }}\"/" app/build.gradle.kts
           success=0
           for attempt in 1 2 3; do
-            if ./gradlew assembleDebug --no-daemon; then success=1; break; fi
+            if ./gradlew assembleRelease --no-daemon; then success=1; break; fi
             echo "Intento $attempt falló; reintentando en 15s..."
             sleep 15
           done
@@ -62,7 +67,7 @@ jobs:
         run: |
           mkdir -p out
           APK="out/equilibrio-$VC.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
           SHA=$(sha256sum "$APK" | awk '{print $1}')
           URL="https://github.com/${{ github.repository }}/releases/download/v$VC/equilibrio-$VC.apk"
           jq -n --argjson vc "$VC" --arg vn "$VN" \

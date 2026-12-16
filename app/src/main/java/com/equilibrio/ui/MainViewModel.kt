@@ -265,6 +265,32 @@ class MainViewModel @JvmOverloads constructor(
     }
   }
 
+  /**
+   * Entra sin cuenta: el valor primero, la nube después.
+   * El progreso se guarda local y la cuenta se puede vincular luego desde Ajustes.
+   */
+  fun onContinueWithoutAccount() {
+    runCatching {
+      repository.markSignedIn()
+      val existing = repository.loadProfile()
+      if (existing.name.isBlank()) {
+        repository.saveProfile(existing.copy(name = "Equilibrio"))
+      }
+    }
+
+    val currentScores = runCatching { repository.loadCurrentScores() }.getOrNull()
+    _uiState.value = if (currentScores != null && currentScores.size == 6) {
+      val previousScores = runCatching { repository.loadPreviousScores() }.getOrNull()
+      AppScreenState.Home(
+        userProfile = runCatching { repository.loadProfile() }
+          .getOrDefault(UserProfile(name = "Equilibrio")),
+        report = LifeAnalysisEngine.generateReport(currentScores, previousScores)
+      )
+    } else {
+      AppScreenState.Questionnaire(currentStep = 0, scores = emptyMap())
+    }
+  }
+
   fun onContinueWithGoogle() {
     onAuthenticated(fromEmailAuth = false)
   }
@@ -343,6 +369,10 @@ class MainViewModel @JvmOverloads constructor(
           openedEmailDirectlyFromHome = false
           if (backup != null) {
             cloudSync.restoreFullBackupToLocal(app, backup)
+            // Sube el estado fusionado para que la nube también reciba lo local.
+            viewModelScope.launch {
+              runCatching { cloudSync.syncFullLocalStateToCloud(app) }
+            }
             if (email.isNotBlank() && repository.readAppPreferences().accountEmail.isBlank()) {
               repository.saveAccountEmail(email)
             }

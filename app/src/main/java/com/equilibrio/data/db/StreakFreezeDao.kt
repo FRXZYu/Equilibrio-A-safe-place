@@ -23,6 +23,10 @@ interface StreakFreezeDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertFreezes(freezes: List<StreakFreezeEntity>)
 
+  /** Merge desde la nube: conserva la congelación local si la fecha ya existe. */
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertFreezesIgnoringExisting(freezes: List<StreakFreezeEntity>)
+
   @Query("DELETE FROM streak_freezes")
   suspend fun deleteAllFreezes()
 }

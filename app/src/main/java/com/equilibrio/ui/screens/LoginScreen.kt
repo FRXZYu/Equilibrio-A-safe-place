@@ -107,6 +107,7 @@ fun LoginScreen(
   onOpenEmailSignIn: () -> Unit = {},
   onRequiresPasswordLink: (email: String, credential: AuthCredential) -> Unit = { _, _ -> },
   onBack: (() -> Unit)? = null,
+  onContinueWithoutAccount: (() -> Unit)? = null,
   isExternalLoading: Boolean = false,
   externalError: String? = null,
   modifier: Modifier = Modifier
@@ -488,6 +489,36 @@ fun LoginScreen(
                   style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                   color = MaterialTheme.colorScheme.onErrorContainer,
                   modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+              }
+            }
+
+            if (onContinueWithoutAccount != null && onBack == null) {
+              Spacer(modifier = Modifier.height(4.dp))
+              TextButton(
+                onClick = {
+                  if (!combinedLoading) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onContinueWithoutAccount()
+                  }
+                },
+                enabled = !combinedLoading,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .testTag("login_skip_button")
+              ) {
+                Text(
+                  text = "Empezar sin cuenta",
+                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                  color = eqColors.loginInk
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                  imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                  contentDescription = null,
+                  tint = eqColors.loginInk.copy(alpha = 0.7f),
+                  modifier = Modifier.size(16.dp)
                 )
               }
             }

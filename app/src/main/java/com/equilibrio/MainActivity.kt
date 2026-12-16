@@ -158,6 +158,9 @@ fun EquilibrioApp(
             viewModel.onGoogleRequiresPasswordLink(email, credential)
           },
           onBack = if (viewModel.canCancelLogin()) { { viewModel.cancelCloudSignIn() } } else null,
+          onContinueWithoutAccount = {
+            viewModel.onContinueWithoutAccount()
+          },
           isExternalLoading = state.isRestoring,
           externalError = state.errorMessage
         )
