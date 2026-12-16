@@ -223,6 +223,7 @@ class SecondBatchFeaturesTest {
   @Test
   fun `substituting a daily slot with a 2 minute mission persists, completes, and undoes cleanly`() = runBlocking {
     val perceivedScores = (0..5).associateWith { 5 }
+    seedTestMissions(repository)
     val initialPlan = repository.ensureDailyPlanForToday(perceivedScores)
     assertEquals(3, initialPlan.size)
 

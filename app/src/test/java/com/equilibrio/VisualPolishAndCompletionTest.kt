@@ -72,6 +72,9 @@ class VisualPolishAndCompletionTest {
   }
 
   private fun setHomeContent() {
+    kotlinx.coroutines.runBlocking {
+      seedTestMissions(com.equilibrio.data.BalanceRepository(composeRule.activity.applicationContext))
+    }
     composeRule.setContent {
       MyApplicationTheme(darkTheme = true) {
         MainHomeScreen(

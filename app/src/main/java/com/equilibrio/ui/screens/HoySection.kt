@@ -174,6 +174,7 @@ fun HoySection(
   sharedTransitionScope: SharedTransitionScope? = null,
   animatedVisibilityScope: AnimatedVisibilityScope? = null,
   onScrolledChanged: (Boolean) -> Unit = {},
+  onOpenCreateMission: () -> Unit = {},
   modifier: Modifier = Modifier
 ) {
   val animScale = rememberAnimatorDurationScale()
@@ -396,7 +397,9 @@ fun HoySection(
         }
 
         // Enfoque del día: UNA sola tarjeta activa focal con CTA en píldora + deslizar para completar; el resto son filas mudas
-        if (dailyPlanEntries.isEmpty() || resolvedDailySlots.isEmpty()) {
+        if (allMissions.isEmpty()) {
+          HoyEmptyMissionsCard(onCreate = onOpenCreateMission)
+        } else if (dailyPlanEntries.isEmpty() || resolvedDailySlots.isEmpty()) {
           EquilibrioDailyDeckSkeleton()
         } else {
           StaggeredEntrance(index = 1) {
@@ -1557,6 +1560,59 @@ private fun CalmPhraseBanner(
           modifier = Modifier
             .size(16.dp)
             .graphicsLayer { rotationZ = rotation }
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun HoyEmptyMissionsCard(onCreate: () -> Unit) {
+  val eqColors = MaterialTheme.equilibrioColors
+  val interaction = rememberBounceInteractionSource()
+  Surface(
+    shape = RoundedCornerShape(26.dp),
+    color = eqColors.surfaceCard,
+    border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
+    modifier = Modifier
+      .fillMaxWidth()
+      .testTag("hoy_empty_missions")
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(22.dp),
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      Text(
+        text = "Tu hexágono empieza contigo",
+        style = MaterialTheme.typography.titleLarge,
+        color = eqColors.textPrimary
+      )
+      Spacer(modifier = Modifier.height(6.dp))
+      Text(
+        text = "Crea tu primera misión, elige qué área cuida y el plan del día se armará con lo que tú elijas.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = eqColors.textSecondary
+      )
+      Spacer(modifier = Modifier.height(16.dp))
+      Button(
+        onClick = onCreate,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = eqColors.accentPrimary,
+          contentColor = eqColors.onAccentPrimary
+        ),
+        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+        modifier = Modifier
+          .height(48.dp)
+          .bouncyScale(interaction, scaleDown = 0.96f)
+          .testTag("btn_hoy_create_first_mission")
+      ) {
+        Text(
+          text = "Crear mi primera misión",
+          style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
         )
       }
     }

@@ -163,6 +163,7 @@ class SettingsPreferencesTest {
     val perceivedScores = mapOf(0 to 4, 1 to 6, 2 to 5, 3 to 7, 4 to 8, 5 to 6)
 
     assessmentRepo.setDailyGoalCount(5)
+    seedTestMissions(balanceRepository)
     val fivePlan = balanceRepository.ensureDailyPlanForToday(perceivedScores)
     assertEquals(5, fivePlan.size)
 

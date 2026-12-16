@@ -10,30 +10,17 @@ import org.junit.Test
 class MissionTest {
 
   @Test
-  fun testCatalogContains36ConcreteActionsAcrossAll6Dimensions() {
-    val scores = mapOf(0 to 5, 1 to 6, 2 to 4, 3 to 7, 4 to 8, 5 to 6)
-    val missions = MissionsProvider.generateMissionsForUser(scores)
-
-    assertEquals(36, missions.size)
-    assertEquals(36, missions.map { it.id }.distinct().size)
-    for (dimIndex in 0..5) {
-      assertEquals(6, missions.count { it.dimensionIndex == dimIndex })
-    }
-    assertTrue(missions.all { it.steps.size >= 3 && it.durationMinutes in 3..15 })
+  fun testCatalogIsEmptyBecauseMissionsAreUserCreated() {
+    val missions = MissionsProvider.generateMissionsForUser(mapOf(0 to 5, 1 to 6, 2 to 4))
+    assertTrue("Todas las misiones las crea la persona", missions.isEmpty())
   }
 
   @Test
-  fun testChosenFocusDimensionsArePrioritizedInCatalogOrdering() {
-    val scores = mapOf(0 to 9, 1 to 2, 2 to 9, 3 to 8, 4 to 9, 5 to 8)
-    // Aunque Ejercicio (1) tiene puntaje bajo, la persona eligió Hobbies (4) como enfoque
-    val missions = MissionsProvider.generateMissionsForUser(
-      scores = scores,
-      chosenFocusDimensions = setOf(4)
-    )
-
-    assertEquals(4, missions.first().dimensionIndex)
-    assertTrue(missions.filter { it.dimensionIndex == 4 }.all { it.isPriorityFocus })
-    assertFalse(missions.filter { it.dimensionIndex == 1 }.any { it.isPriorityFocus })
+  fun testTwoMinuteFallbackMissionStillWorks() {
+    val mission = MissionsProvider.twoMinuteMissionFor(2)
+    assertEquals(2, mission.dimensionIndex)
+    assertTrue(MissionsProvider.isTwoMinuteMissionId(mission.id))
+    assertEquals(mission.id, MissionsProvider.findTwoMinuteMissionById(mission.id)?.id)
   }
 
   @Test
@@ -65,17 +52,4 @@ class MissionTest {
     assertTrue(candidate.isHabit)
   }
 
-  @Test
-  fun testWeaknessFocusHas15xExpBoost() {
-    val scores = mapOf(0 to 3, 1 to 9, 2 to 4, 3 to 8, 4 to 9, 5 to 8)
-    val missions = MissionsProvider.generateMissionsForUser(scores)
-
-    val weakMissions = missions.filter { it.dimensionIndex == 0 }
-    val strongMissions = missions.filter { it.dimensionIndex == 1 }
-
-    assertTrue(weakMissions.all { it.isWeaknessFocus && it.hasMultiplier })
-    assertTrue(weakMissions.all { it.expReward == (it.baseExpReward * 1.5).toInt() })
-    assertTrue(strongMissions.none { it.isWeaknessFocus || it.hasMultiplier })
-    assertTrue(strongMissions.all { it.expReward == it.baseExpReward })
-  }
 }

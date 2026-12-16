@@ -68,7 +68,9 @@ class UiFlowCrashReproductionTest {
   @Before
   fun setUp() {
     runBlocking {
-      CloudSyncHelper.clearLocalUserData(composeRule.activity.applicationContext)
+      val appContext = composeRule.activity.applicationContext
+      CloudSyncHelper.clearLocalUserData(appContext)
+      seedTestMissions(com.equilibrio.data.BalanceRepository(appContext))
     }
   }
 
@@ -137,18 +139,13 @@ class UiFlowCrashReproductionTest {
     composeRule.onNodeWithTag("nav_tab_semana").performClick()
     composeRule.waitForIdle()
 
-    composeRule.onNodeWithTag("plan_lazy_list")
-      .performScrollToNode(hasTestTag("btn_plan_empty_create"))
-    composeRule.waitForIdle()
-    composeRule.onNodeWithTag("btn_plan_empty_create").performClick()
+    composeRule.onNodeWithTag("btn_plan_create_mission").performClick()
     composeRule.waitForIdle()
 
     composeRule.onNodeWithTag("input_mission_title").performTextInput("Meditar 10 min")
-    composeRule.onNodeWithTag("habit_yes_chip").performScrollTo().performClick()
+    composeRule.onNodeWithTag("btn_wizard_next").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("habit_cartel_dialog").assertIsDisplayed()
-    composeRule.onNodeWithTag("habit_end_rule_En 30 días").performScrollTo().performClick()
-    composeRule.onNodeWithTag("btn_confirm_habit_cartel").performScrollTo().performClick()
+    composeRule.onNodeWithTag("btn_wizard_next").performClick()
     composeRule.waitForIdle()
 
     composeRule.onNodeWithTag("btn_submit_create_mission").performClick()

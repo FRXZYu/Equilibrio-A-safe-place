@@ -169,6 +169,7 @@ class RoomRepositoryTest {
     repository.saveFocusDimensions(setOf(2)) // Descanso
 
     val day1Key = dayKey.today()
+    seedTestMissions(repository)
     val day1Plan = repository.ensureDailyPlanForToday(perceivedScores)
     assertEquals(3, day1Plan.size)
     assertEquals(day1Key, day1Plan.first().date)
@@ -214,6 +215,7 @@ class RoomRepositoryTest {
     val perceivedScores = (0..5).associateWith { 5 }
     repository.saveFocusDimensions(setOf(0))
 
+    seedTestMissions(repository)
     val initialPlan = repository.ensureDailyPlanForToday(perceivedScores)
     assertEquals(3, initialPlan.size)
 

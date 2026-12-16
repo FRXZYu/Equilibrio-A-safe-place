@@ -464,6 +464,51 @@ fun MissionsSection(
       } else {
         // 4. Vista general catálogo: Reto semanal + Raíl prioritario + Rejilla 2x3 de dimensiones + Guardadas/Creadas
 
+        if (missions.isEmpty()) {
+          item(key = "explore_empty_library") {
+            Surface(
+              shape = RoundedCornerShape(24.dp),
+              color = eqColors.surfaceCard,
+              border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+              ) {
+                Text(
+                  text = "Tu biblioteca está vacía",
+                  style = MaterialTheme.typography.titleLarge,
+                  color = eqColors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                  text = "Crea tus propias misiones y elige a qué área pertenece cada una.",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = eqColors.textSecondary
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                  onClick = onOpenCreateMission,
+                  shape = RoundedCornerShape(50),
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = eqColors.accentPrimary,
+                    contentColor = eqColors.onAccentPrimary
+                  ),
+                  elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
+                ) {
+                  Text(
+                    text = "Crear mi primera misión",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                  )
+                }
+              }
+            }
+          }
+        }
+
         // (a) Reto de la semana
         if (weeklyChallenge != null) {
           item(key = "weekly_challenge_featured") {

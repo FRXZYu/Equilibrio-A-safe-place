@@ -625,6 +625,7 @@ fun MainHomeScreen(
         when (tab) {
           HomeTab.HOY.index -> {
             HoySection(
+              onOpenCreateMission = { showCreateMissionDialog = true },
               userProfile = syncedProfile,
               report = report,
               realScores = realScores,

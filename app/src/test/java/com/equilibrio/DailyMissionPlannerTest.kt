@@ -5,7 +5,7 @@ import com.equilibrio.domain.DailyMissionPlanner
 import com.equilibrio.domain.DailyPlanHistoryItem
 import com.equilibrio.domain.DayKey
 import com.equilibrio.domain.HelpfulnessRating
-import com.equilibrio.model.MissionsProvider
+import com.equilibrio.domain.MissionCandidate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -28,12 +28,26 @@ class DailyMissionPlannerTest {
     val millis = cal.timeInMillis
     return DayKey { millis }
   }
+  private val dimPrefixes = listOf("auto", "ejer", "desc", "rela", "hobb", "exce")
+
+  private fun syntheticCatalog(): List<MissionCandidate> =
+    dimPrefixes.flatMapIndexed { dimIndex, prefix ->
+      (1..6).map { n ->
+        MissionCandidate(
+          id = "${prefix}_$n",
+          dimensionIndex = dimIndex,
+          durationMinutes = 5 + (n % 3) * 5,
+          isCustom = false,
+          isHabit = false
+        )
+      }
+    }
 
   @Test
   fun testPlansThreeActionsPrioritizingChosenFocusDimensions() {
     val dayKey = fixedDayKey(2026, Calendar.NOVEMBER, 12)
     val scores = (0..5).associateWith { 6 }
-    val catalog = MissionsProvider.generateMissionsForUser(scores, setOf(4)).map { it.toCandidate() }
+    val catalog = syntheticCatalog()
 
     val plan = DailyMissionPlanner.planDailyMissions(
       todayKey = dayKey.today(),
@@ -59,7 +73,7 @@ class DailyMissionPlannerTest {
   fun testCooldownAvoidsRepeatingRecentOfferedOrCompletedActions() {
     val dayKey = fixedDayKey(2026, Calendar.NOVEMBER, 12)
     val scores = (0..5).associateWith { 5 }
-    val catalog = MissionsProvider.generateMissionsForUser(scores, setOf(2)).map { it.toCandidate() }
+    val catalog = syntheticCatalog()
 
     val recentlyOffered = listOf("desc_1", "desc_2", "desc_3")
     val planHistory = recentlyOffered.mapIndexed { idx, id ->
@@ -89,7 +103,7 @@ class DailyMissionPlannerTest {
   fun testDownRanksActionsRatedHeavyAndKeepsHelpfulOnesEligible() {
     val dayKey = fixedDayKey(2026, Calendar.NOVEMBER, 12)
     val scores = (0..5).associateWith { 5 }
-    val catalog = MissionsProvider.generateMissionsForUser(scores, setOf(1)).map { it.toCandidate() }
+    val catalog = syntheticCatalog()
 
     val completions = listOf(
       CompletionRecord(
@@ -128,7 +142,7 @@ class DailyMissionPlannerTest {
   fun testPickReplacementMissionReturnsDistinctAlternative() {
     val dayKey = fixedDayKey(2026, Calendar.NOVEMBER, 12)
     val scores = (0..5).associateWith { 5 }
-    val catalog = MissionsProvider.generateMissionsForUser(scores, setOf(0)).map { it.toCandidate() }
+    val catalog = syntheticCatalog()
 
     val currentDayIds = setOf("auto_1", "auto_2", "ejer_1")
     val replacing = catalog.first { it.id == "auto_1" }

@@ -67,33 +67,16 @@ data class BalanceMission(
  */
 object MissionsProvider {
 
+  /**
+   * El catálogo fijo ya no se usa: todas las misiones las crea la persona.
+   * Se mantiene la firma para no romper llamadas existentes y los helpers
+   * internos de misión de 2 minutos siguen funcionando.
+   */
+  @Suppress("UNUSED_PARAMETER")
   fun generateMissionsForUser(
     scores: Map<Int, Int>,
     chosenFocusDimensions: Set<Int> = emptySet()
-  ): List<BalanceMission> {
-    val dimensions = DimensionsProvider.dimensions
-    val sortedDims = dimensions.sortedWith(
-      compareByDescending<LifeDimension> { it.index in chosenFocusDimensions }
-        .thenBy { scores[it.index] ?: 5 }
-    )
-
-    val list = mutableListOf<BalanceMission>()
-    val weaknessIndices = dimensions.sortedBy { scores[it.index] ?: 5 }
-      .mapIndexedNotNull { rank, dim ->
-        val score = scores[dim.index] ?: 5
-        if (score <= 6 || rank < 2) dim.index else null
-      }
-      .toSet()
-    val effectivePriority = if (chosenFocusDimensions.isNotEmpty()) chosenFocusDimensions else weaknessIndices
-
-    sortedDims.forEach { dim ->
-      val isPriority = dim.index in effectivePriority
-      val isWeakness = dim.index in weaknessIndices
-      list.addAll(buildMissionsForDimension(dim, isPriority, isWeakness))
-    }
-
-    return list
-  }
+  ): List<BalanceMission> = emptyList()
 
   private fun buildMissionsForDimension(
     dim: LifeDimension,
