@@ -32,6 +32,7 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.equilibrio.R
+import com.equilibrio.ui.components.AmbientLights
 import com.equilibrio.ui.components.ExpandedHexagonRadarChart
 import com.equilibrio.ui.components.equilibrioSpring
 import com.equilibrio.ui.components.equilibrioTween
@@ -96,6 +97,17 @@ fun TransitionScreen(
     val currentY = (startY.value * (1f - p) - (20f * p).dp.value).dp
 
     val currentScale = 0.32f + (0.68f * p)
+
+    // Luces ya convergentes al centro; se desvanecen suavemente mientras el
+    // hexágono termina de asentarse y la app pasa al informe.
+    val lightFade = (1f - ((p - 0.65f) / 0.5f)).coerceIn(0f, 1f)
+    AmbientLights(
+      palette = (0..5).map { eqColors.dimensionColor(it) },
+      constellationSeed = 3,
+      converged = true,
+      fade = { lightFade },
+      modifier = Modifier.fillMaxSize()
+    )
 
     Column(
       modifier = Modifier
