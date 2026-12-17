@@ -6,6 +6,7 @@ import com.equilibrio.model.RemoteDailyMessage
 import com.equilibrio.model.RemoteMissionIdea
 import com.equilibrio.model.RemoteWeeklyChallenge
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
@@ -84,13 +85,15 @@ object RemoteContentRepository {
   suspend fun refresh(context: Context, todayKey: String, weekSeedKey: String) {
     val appContext = context.applicationContext
     if (runCatching { FirebaseApp.getApps(appContext).isEmpty() }.getOrDefault(true)) return
+    val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
     val db = runCatching {
       FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
     }.getOrNull() ?: return
+    val userRef = db.collection("users").document(uid)
     val editor = prefs(appContext).edit()
 
     runCatching {
-      val doc = db.collection("contentMessages").document(todayKey).get().await()
+      val doc = userRef.collection("contentMessages").document(todayKey).get().await()
       if (doc.exists()) {
         val payload = JSONObject()
           .put("title", doc.getString("title").orEmpty())
@@ -100,7 +103,7 @@ object RemoteContentRepository {
     }
 
     runCatching {
-      val doc = db.collection("contentWeekly").document(weekSeedKey).get().await()
+      val doc = userRef.collection("contentWeekly").document(weekSeedKey).get().await()
       if (doc.exists()) {
         val payload = JSONObject()
           .put("dimensionIndex", (doc.getLong("dimensionIndex") ?: 0L).toInt())
@@ -115,7 +118,7 @@ object RemoteContentRepository {
     }
 
     runCatching {
-      val docs = db.collection("contentIdeas").limit(20).get().await().documents
+      val docs = userRef.collection("contentIdeas").limit(20).get().await().documents
       val array = JSONArray()
       docs.forEach { doc ->
         val json = JSONObject()

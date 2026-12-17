@@ -310,21 +310,21 @@ service cloud.firestore {
 
         allow delete: if isOwner(userId) && isValidId(cosmeticId);
       }
-    }
 
-    // Contenido vivo escrito por el autor de la app (mensajes, reto semanal, ideas).
-    // La app solo lee; la escritura se hace desde la consola de Firebase.
-    match /contentMessages/{dateKey} {
-      allow read: if isSignedIn();
-      allow write: if false;
-    }
-    match /contentWeekly/{weekKey} {
-      allow read: if isSignedIn();
-      allow write: if false;
-    }
-    match /contentIdeas/{ideaId} {
-      allow read: if isSignedIn();
-      allow write: if false;
+      // Contenido vivo escrito por el autor (mensajes, reto semanal, ideas).
+      // Solo el dueño lo lee; se escribe desde la consola de Firebase.
+      match /contentMessages/{key} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+      match /contentWeekly/{key} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+      match /contentIdeas/{key} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
     }
   }
 }

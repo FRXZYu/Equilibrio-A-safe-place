@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,13 +15,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -245,7 +249,30 @@ fun ReportScreen(
         }
 
         // ==========================================
-        // 3. PENSAMIENTO GUÍA (CONSERVADO Y PULIDO)
+        // 3. RESUMEN INTERACTIVO POR DIMENSIÓN
+        // ==========================================
+        AnimatedVisibility(
+          visible = entered,
+          enter = fadeIn(tween(340, delayMillis = 30)) + slideInVertically(
+            tween(360, delayMillis = 30, easing = FastOutSlowInEasing)
+          ) { it / 14 }
+        ) {
+          ReportBalanceSnapshot(
+            report = report,
+            entered = entered,
+            selectedDimensionIndex = selectedDimensionIndex,
+            onDimensionSelect = { dimIndex ->
+              onDimensionSelect(dimIndex)
+              if (filteredDiagnostics.none { it.dimension.index == dimIndex }) {
+                onFilterChange(ReportFilter.ALL)
+              }
+              activeDeckTab = ReportDeckTab.AREAS
+            }
+          )
+        }
+
+        // ==========================================
+        // 4. PENSAMIENTO GUÍA (CONSERVADO Y PULIDO)
         // ==========================================
         AnimatedVisibility(
           visible = entered,
@@ -513,6 +540,119 @@ private fun ReportCompactHeader(
           text = if (isProfileCompleted) "Panel" else "Continuar",
           style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
         )
+      }
+    }
+  }
+}
+
+@Composable
+private fun ReportBalanceSnapshot(
+  report: AssessmentReport,
+  entered: Boolean,
+  selectedDimensionIndex: Int?,
+  onDimensionSelect: (Int) -> Unit
+) {
+  val eqColors = MaterialTheme.equilibrioColors
+  val haptic = LocalHapticFeedback.current
+
+  Surface(
+    shape = RoundedCornerShape(26.dp),
+    color = eqColors.surfaceCard,
+    border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
+    modifier = Modifier.fillMaxWidth()
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 18.dp, vertical = 16.dp)
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          text = "TU BALANCE EN DETALLE",
+          style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+          ),
+          color = eqColors.textSecondary,
+          modifier = Modifier.weight(1f)
+        )
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = eqColors.accentPrimary.copy(alpha = 0.12f)
+        ) {
+          Text(
+            text = "${report.harmonyPercentage}% armonía",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = eqColors.accentText,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(4.dp))
+
+      Text(
+        text = "Más fuerte: ${report.highestDimension.title} · A cuidar: ${report.lowestDimension.title}",
+        style = MaterialTheme.typography.bodySmall,
+        color = eqColors.textTertiary
+      )
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      report.diagnostics.forEach { diag ->
+        val selected = selectedDimensionIndex == diag.dimension.index
+        val accent = eqColors.dimensionColor(diag.dimension.index)
+        val progress by animateFloatAsState(
+          targetValue = if (entered) (diag.score / 10f).coerceIn(0f, 1f) else 0f,
+          animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessVeryLow,
+            visibilityThreshold = 0.001f
+          ),
+          label = "snapshot_bar_${diag.dimension.index}"
+        )
+
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) accent.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable {
+              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              onDimensionSelect(diag.dimension.index)
+            }
+            .padding(horizontal = 8.dp, vertical = 7.dp)
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+              text = diag.dimension.title,
+              style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+              color = eqColors.textPrimary,
+              modifier = Modifier.weight(1f)
+            )
+            Text(
+              text = "${diag.score}/10",
+              style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+              color = accent
+            )
+          }
+          Spacer(modifier = Modifier.height(5.dp))
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(6.dp)
+              .clip(CircleShape)
+              .background(eqColors.surfaceVariant)
+          ) {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(accent)
+            )
+          }
+        }
       }
     }
   }

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,9 +53,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -69,12 +74,8 @@ import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
 import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.EquilibrioColors
 import com.equilibrio.ui.theme.equilibrioColors
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 
 private enum class AnswerStyle { RECOGNITION, FREQUENCY, SCENARIO }
@@ -154,6 +155,18 @@ private val questionSpecs: Map<Int, QuestionSpec> = mapOf(
   )
 )
 
+/** Paleta de luces derivada del color de la dimensión: misma familia, distintos tonos. */
+private fun dimensionPalette(eqColors: EquilibrioColors, index: Int): List<Color> {
+  val main = eqColors.dimensionColor(index)
+  return listOf(
+    main,
+    lerp(main, Color.White, 0.32f),
+    lerp(main, eqColors.secondaryAccent, 0.22f),
+    main,
+    lerp(main, Color.Black, 0.18f)
+  )
+}
+
 @Composable
 fun QuestionnaireScreen(
   currentStep: Int,
@@ -176,7 +189,6 @@ fun QuestionnaireScreen(
   val haptic = LocalHapticFeedback.current
   val animScale = rememberAnimatorDurationScale()
   val supportsNativeBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-  val hazeState = rememberHazeState()
   var isFinishing by remember { mutableStateOf(false) }
 
   LaunchedEffect(isFinishing) {
@@ -194,12 +206,6 @@ fun QuestionnaireScreen(
 
   val scrollState = rememberScrollState()
 
-  val blurStyle = HazeStyle(
-    backgroundColor = eqColors.surfaceCard.copy(alpha = 0.62f),
-    tint = HazeTint(dimensionAccent.copy(alpha = 0.05f)),
-    blurRadius = 26.dp
-  )
-
   fun select(score: Int) {
     if (isFinishing) return
     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -211,32 +217,41 @@ fun QuestionnaireScreen(
       .fillMaxSize()
       .background(eqColors.canvasBackground)
   ) {
-    // Luces ambientales: fuente del blur nativo y del movimiento entre dimensiones
+    // Capa estable: las luces nunca salen de composición, solo cambian de constelación.
+    AmbientLights(
+      palette = dimensionPalette(eqColors, safeStep),
+      constellationSeed = safeStep,
+      converged = isFinishing,
+      modifier = Modifier
+        .fillMaxSize()
+        .then(if (supportsNativeBlur) Modifier.blur(28.dp) else Modifier)
+    )
+
+    // Velo para legibilidad del texto sobre las luces
     Box(
       modifier = Modifier
         .fillMaxSize()
-        .then(if (supportsNativeBlur) Modifier.hazeSource(state = hazeState) else Modifier)
-    ) {
-      AmbientLights(
-        palette = (0..5).map { eqColors.dimensionColor((safeStep + it) % 6) },
-        constellationSeed = safeStep,
-        converged = isFinishing,
-        modifier = Modifier.fillMaxSize()
-      )
-    }
+        .background(
+          Brush.verticalGradient(
+            0f to eqColors.canvasBackground.copy(alpha = 0.10f),
+            0.45f to eqColors.canvasBackground.copy(alpha = 0.55f),
+            1f to eqColors.canvasBackground
+          )
+        )
+    )
 
     Column(
       modifier = Modifier
         .fillMaxSize()
         .statusBarsPadding()
         .navigationBarsPadding()
-        .padding(horizontal = 20.dp, vertical = 12.dp)
+        .padding(horizontal = 20.dp)
     ) {
-      // Barra superior: título + hexágono en vivo arriba a la derecha
+      // Barra superior: marca + hexágono vivo arriba a la derecha
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(bottom = 14.dp),
+          .padding(top = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
       ) {
@@ -249,7 +264,6 @@ fun QuestionnaireScreen(
             ),
             color = eqColors.textPrimary
           )
-          Spacer(modifier = Modifier.height(4.dp))
           AnimatedContent(
             targetState = safeStep,
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
@@ -271,253 +285,285 @@ fun QuestionnaireScreen(
         )
       }
 
-      // Progreso segmentado animado y navegable
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-      ) {
-        repeat(totalSteps) { idx ->
-          val fraction by animateFloatAsState(
-            targetValue = if (idx <= safeStep) 1f else 0f,
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-            label = "progress_segment_$idx"
-          )
-          Box(
-            modifier = Modifier
-              .weight(1f)
-              .height(6.dp)
-              .clip(CircleShape)
-              .background(eqColors.surfaceVariant)
-              .bouncyClick(scaleDown = 0.9f) { onJumpToStep(idx) }
-              .testTag("progress_segment_$idx")
-          ) {
-            Box(
-              modifier = Modifier
-                .fillMaxWidth(fraction)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(
-                  if (idx == safeStep) dimensionAccent else eqColors.dimensionColor(idx)
-                )
-            )
-          }
-        }
-      }
+      Spacer(modifier = Modifier.height(14.dp))
 
-      Spacer(modifier = Modifier.height(16.dp))
-
-      // Tarjeta principal con blur nativo (haze) en Android 12+
-      val cardShape = RoundedCornerShape(28.dp)
-      Box(
-        modifier = Modifier
-          .weight(1f)
-          .fillMaxWidth()
-          .clip(cardShape)
-          .then(
-            if (supportsNativeBlur) {
-              Modifier.hazeEffect(state = hazeState, style = blurStyle)
-            } else {
-              Modifier.background(eqColors.surfaceCard)
-            }
-          )
-          .border(0.8.dp, eqColors.hairlineBorder, cardShape)
-          .verticalScroll(scrollState)
-          .padding(24.dp)
-      ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+      // Capítulo: número y nombre de la dimensión
+      AnimatedContent(
+        targetState = safeStep,
+        transitionSpec = {
+          val direction = if (targetState > initialState) 1 else -1
+          (slideInHorizontally(tween(300)) { it / 4 * direction } + fadeIn(tween(220))) togetherWith
+            (slideOutHorizontally(tween(220)) { -it / 4 * direction } + fadeOut(tween(140)))
+        },
+        label = "chapter_header"
+      ) { step ->
+        val dim = dimensions.getOrElse(step.coerceIn(0, dimensions.lastIndex)) { dimensions.first() }
+        Column {
           Text(
-            text = "%02d".format(safeStep + 1) + " · " + dimension.title.uppercase(),
+            text = "CAPÍTULO %02d".format(step + 1),
             style = MaterialTheme.typography.labelMedium.copy(
               fontWeight = FontWeight.Bold,
-              letterSpacing = 1.4.sp
+              letterSpacing = 1.6.sp
             ),
-            color = dimensionAccent
+            color = eqColors.dimensionColor(step)
           )
-
-          Spacer(modifier = Modifier.height(14.dp))
-
-          // Pregunta + input con transición direccional
-          AnimatedContent(
-            targetState = safeStep,
-            transitionSpec = {
-              val direction = if (targetState > initialState) 1 else -1
-              (slideInHorizontally(tween(280)) { it / 3 * direction } + fadeIn(tween(220))) togetherWith
-                (slideOutHorizontally(tween(220)) { -it / 4 * direction } + fadeOut(tween(160)))
-            },
-            label = "question_content"
-          ) { stepIndex ->
-            val curSpec = questionSpecs[stepIndex] ?: questionSpecs.getValue(0)
-            val curSelected = scores[stepIndex]
-
-            Column(modifier = Modifier.fillMaxWidth()) {
-              Text(
-                text = curSpec.prompt,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                  fontFamily = EditorialSerif,
-                  fontWeight = FontWeight.SemiBold,
-                  lineHeight = 32.sp
-                ),
-                color = eqColors.textPrimary,
-                modifier = Modifier.testTag("question_text")
-              )
-
-              if (curSpec.phrase != null) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                  text = "“${curSpec.phrase}”",
-                  style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = EditorialSerif,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 26.sp
-                  ),
-                  color = dimensionAccent
-                )
-              }
-
-              Spacer(modifier = Modifier.height(8.dp))
-
-              Text(
-                text = curSpec.helper,
-                style = MaterialTheme.typography.bodyMedium,
-                color = eqColors.textSecondary
-              )
-
-              Spacer(modifier = Modifier.height(24.dp))
-
-              when (curSpec.style) {
-                AnswerStyle.RECOGNITION -> RecognitionOptions(
-                  options = curSpec.options,
-                  selectedScore = curSelected,
-                  accent = dimensionAccent,
-                  enabled = !isFinishing,
-                  onSelect = ::select
-                )
-                AnswerStyle.FREQUENCY -> FrequencyOptions(
-                  options = curSpec.options,
-                  selectedScore = curSelected,
-                  accent = dimensionAccent,
-                  enabled = !isFinishing,
-                  onSelect = ::select
-                )
-                AnswerStyle.SCENARIO -> ScenarioOptions(
-                  options = curSpec.options,
-                  selectedScore = curSelected,
-                  accent = dimensionAccent,
-                  enabled = !isFinishing,
-                  onSelect = ::select
-                )
-              }
-            }
-          }
+          Text(
+            text = dim.title,
+            style = MaterialTheme.typography.headlineMedium.copy(
+              fontFamily = EditorialSerif,
+              fontWeight = FontWeight.Bold
+            ),
+            color = eqColors.textPrimary
+          )
         }
       }
 
       Spacer(modifier = Modifier.height(14.dp))
 
-      // Acciones
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+      // Hoja inferior: pregunta, respuestas y acciones
+      Surface(
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        color = eqColors.surfaceCard,
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f)
       ) {
-        if (safeStep > 0) {
-          val prevInteraction = rememberBounceInteractionSource()
-          Button(
-            onClick = {
-              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-              onPrevious()
-            },
-            enabled = !isFinishing,
-            interactionSource = prevInteraction,
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(
-              containerColor = eqColors.surfaceCard,
-              contentColor = eqColors.textPrimary
-            ),
-            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+        Column(modifier = Modifier.fillMaxSize()) {
+          // Progreso segmentado navegable
+          Row(
             modifier = Modifier
-              .weight(0.35f)
-              .height(54.dp)
-              .bouncyScale(prevInteraction)
-              .testTag("btn_previous_question")
+              .fillMaxWidth()
+              .padding(horizontal = 22.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
-            Icon(
-              imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-              contentDescription = "Anterior",
-              modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("Atrás", style = MaterialTheme.typography.labelLarge)
-          }
-        }
-
-        val nextInteraction = rememberBounceInteractionSource()
-        val nextEnabled = hasAnswer && !isFinishing
-        Button(
-          onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            if (isLastStep) {
-              if (animScale <= 0f) onNext() else isFinishing = true
-            } else {
-              onNext()
+            repeat(totalSteps) { idx ->
+              val fraction by animateFloatAsState(
+                targetValue = if (idx <= safeStep) 1f else 0f,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "progress_segment_$idx"
+              )
+              Box(
+                modifier = Modifier
+                  .weight(1f)
+                  .height(5.dp)
+                  .clip(CircleShape)
+                  .background(eqColors.surfaceVariant)
+                  .bouncyClick(scaleDown = 0.9f) { onJumpToStep(idx) }
+                  .testTag("progress_segment_$idx")
+              ) {
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(
+                      if (idx == safeStep) dimensionAccent else eqColors.dimensionColor(idx)
+                    )
+                )
+              }
             }
-          },
-          enabled = nextEnabled,
-          interactionSource = nextInteraction,
-          shape = RoundedCornerShape(18.dp),
-          colors = ButtonDefaults.buttonColors(
-            containerColor = dimensionAccent,
-            contentColor = eqColors.onAccentPrimary,
-            disabledContainerColor = eqColors.surfaceVariant,
-            disabledContentColor = eqColors.textTertiary
-          ),
-          elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-          modifier = Modifier
-            .weight(if (safeStep > 0) 0.65f else 1f)
-            .height(54.dp)
-            .bouncyScale(nextInteraction)
-            .testTag("btn_next_question")
-        ) {
-          AnimatedContent(
-            targetState = when {
-              isLastStep && hasAnswer -> 2
-              hasAnswer -> 1
-              else -> 0
-            },
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-            label = "next_button_label"
-          ) { state ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              when (state) {
-                2 -> {
-                  Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
+          }
+
+          Box(
+            modifier = Modifier
+              .weight(1f)
+              .fillMaxWidth()
+              .verticalScroll(scrollState)
+              .padding(horizontal = 24.dp)
+          ) {
+            AnimatedContent(
+              targetState = safeStep,
+              transitionSpec = {
+                val direction = if (targetState > initialState) 1 else -1
+                (slideInVertically(tween(300)) { it / 5 * direction } + fadeIn(tween(240))) togetherWith
+                  (slideOutHorizontally(tween(220)) { -it / 6 * direction } + fadeOut(tween(150)))
+              },
+              label = "question_content"
+            ) { stepIndex ->
+              val curSpec = questionSpecs[stepIndex] ?: questionSpecs.getValue(0)
+              val curSelected = scores[stepIndex]
+              val curDim = dimensions.getOrElse(stepIndex.coerceIn(0, dimensions.lastIndex)) { dimensions.first() }
+              val curAccent = eqColors.dimensionColor(stepIndex)
+
+              Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                  text = curSpec.prompt,
+                  style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = EditorialSerif,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 32.sp
+                  ),
+                  color = eqColors.textPrimary,
+                  modifier = Modifier.testTag("question_text")
+                )
+
+                if (curSpec.phrase != null) {
+                  Spacer(modifier = Modifier.height(12.dp))
                   Text(
-                    text = "Ver mi hexágono",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    text = "“${curSpec.phrase}”",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                      fontFamily = EditorialSerif,
+                      fontWeight = FontWeight.Medium,
+                      lineHeight = 26.sp
+                    ),
+                    color = curAccent
                   )
                 }
-                1 -> {
-                  Text(
-                    text = "Siguiente",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                  text = curSpec.helper,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = eqColors.textSecondary
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                when (curSpec.style) {
+                  AnswerStyle.RECOGNITION -> RecognitionOptions(
+                    options = curSpec.options,
+                    selectedScore = curSelected,
+                    accent = curAccent,
+                    enabled = !isFinishing,
+                    onSelect = ::select
                   )
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Siguiente",
-                    modifier = Modifier.size(20.dp)
+                  AnswerStyle.FREQUENCY -> FrequencyOptions(
+                    options = curSpec.options,
+                    selectedScore = curSelected,
+                    accent = curAccent,
+                    enabled = !isFinishing,
+                    onSelect = ::select
+                  )
+                  AnswerStyle.SCENARIO -> ScenarioOptions(
+                    options = curSpec.options,
+                    selectedScore = curSelected,
+                    accent = curAccent,
+                    enabled = !isFinishing,
+                    onSelect = ::select
                   )
                 }
-                else -> {
-                  Text(
-                    text = "Elige una respuesta",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
-                  )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                  text = "Tu respuesta mueve el hexágono de arriba.",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = eqColors.textTertiary,
+                  textAlign = TextAlign.Center,
+                  modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+              }
+            }
+          }
+
+          // Acciones fijas al pie de la hoja
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 22.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            if (safeStep > 0) {
+              val prevInteraction = rememberBounceInteractionSource()
+              Button(
+                onClick = {
+                  haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                  onPrevious()
+                },
+                enabled = !isFinishing,
+                interactionSource = prevInteraction,
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = eqColors.surfaceVariant,
+                  contentColor = eqColors.textPrimary
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                modifier = Modifier
+                  .weight(0.35f)
+                  .height(54.dp)
+                  .bouncyScale(prevInteraction)
+                  .testTag("btn_previous_question")
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                  contentDescription = "Anterior",
+                  modifier = Modifier.size(20.dp)
+                )
+              }
+            }
+
+            val nextInteraction = rememberBounceInteractionSource()
+            val nextEnabled = hasAnswer && !isFinishing
+            Button(
+              onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (isLastStep) {
+                  if (animScale <= 0f) onNext() else isFinishing = true
+                } else {
+                  onNext()
+                }
+              },
+              enabled = nextEnabled,
+              interactionSource = nextInteraction,
+              shape = RoundedCornerShape(18.dp),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = dimensionAccent,
+                contentColor = eqColors.onAccentPrimary,
+                disabledContainerColor = eqColors.surfaceVariant,
+                disabledContentColor = eqColors.textTertiary
+              ),
+              elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+              modifier = Modifier
+                .weight(if (safeStep > 0) 0.65f else 1f)
+                .height(54.dp)
+                .bouncyScale(nextInteraction)
+                .testTag("btn_next_question")
+            ) {
+              AnimatedContent(
+                targetState = when {
+                  isLastStep && hasAnswer -> 2
+                  hasAnswer -> 1
+                  else -> 0
+                },
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "next_button_label"
+              ) { state ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  when (state) {
+                    2 -> {
+                      Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                      )
+                      Spacer(modifier = Modifier.width(8.dp))
+                      Text(
+                        text = "Ver mi hexágono",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                      )
+                    }
+                    1 -> {
+                      Text(
+                        text = "Siguiente",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                      )
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Siguiente",
+                        modifier = Modifier.size(20.dp)
+                      )
+                    }
+                    else -> {
+                      Text(
+                        text = "Elige una respuesta",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+                      )
+                    }
+                  }
                 }
               }
             }

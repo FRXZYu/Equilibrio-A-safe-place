@@ -1,6 +1,9 @@
 package com.equilibrio.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Email
@@ -355,13 +359,96 @@ fun LoginScreen(
             )
         ) {
           Column(modifier = Modifier.fillMaxWidth()) {
-            Button(
-              onClick = {
-                if (!combinedLoading) {
-                  haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                  handleGoogleSignIn()
-                }
-              },
+            var showSignInOptions by remember { mutableStateOf(onBack != null) }
+
+            if (onBack == null && onContinueWithoutAccount != null) {
+              Button(
+                onClick = {
+                  if (!combinedLoading) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onContinueWithoutAccount()
+                  }
+                },
+                enabled = !combinedLoading,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = eqColors.loginInk,
+                  contentColor = eqColors.loginOnInk
+                ),
+                elevation = ButtonDefaults.buttonElevation(
+                  defaultElevation = 0.dp,
+                  pressedElevation = 0.dp,
+                  disabledElevation = 0.dp
+                ),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .height(56.dp)
+                  .minimumInteractiveComponentSize()
+                  .testTag("login_discover_button")
+              ) {
+                Icon(
+                  imageVector = Icons.Default.AutoAwesome,
+                  contentDescription = null,
+                  tint = eqColors.loginOnInk,
+                  modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                  text = "Descubrir mi equilibrio",
+                  style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.1.sp
+                  ),
+                  color = eqColors.loginOnInk
+                )
+              }
+
+              Spacer(modifier = Modifier.height(4.dp))
+
+              TextButton(
+                onClick = {
+                  showSignInOptions = !showSignInOptions
+                  if (animScale > 0f) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                  }
+                },
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .testTag("login_toggle_sign_in")
+              ) {
+                Text(
+                  text = if (showSignInOptions) {
+                    "Ocultar inicio de sesión"
+                  } else {
+                    "¿Ya tienes cuenta? Inicia sesión"
+                  },
+                  style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                  color = eqColors.loginInk.copy(alpha = 0.82f)
+                )
+              }
+
+              Spacer(modifier = Modifier.height(4.dp))
+            }
+
+            AnimatedVisibility(
+              visible = showSignInOptions || onBack != null,
+              enter = expandVertically(
+                animationSpec = equilibrioSpring(animScale, dampingRatio = 0.85f, stiffness = 380f)
+              ) + fadeIn(equilibrioTween(240, animScale)),
+              exit = shrinkVertically(
+                animationSpec = equilibrioTween(200, animScale)
+              ) + fadeOut(equilibrioTween(160, animScale))
+            ) {
+              Column {
+                Button(
+                  onClick = {
+                    if (!combinedLoading) {
+                      haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                      handleGoogleSignIn()
+                    }
+                  },
               enabled = !combinedLoading,
               interactionSource = buttonInteraction,
               shape = CircleShape,
@@ -468,6 +555,8 @@ fun LoginScreen(
                 color = eqColors.loginInk
               )
             }
+              }
+            }
 
             AnimatedVisibility(visible = isExternalLoading) {
               EquilibrioRestorationSkeleton(
@@ -493,35 +582,6 @@ fun LoginScreen(
               }
             }
 
-            if (onContinueWithoutAccount != null && onBack == null) {
-              Spacer(modifier = Modifier.height(4.dp))
-              TextButton(
-                onClick = {
-                  if (!combinedLoading) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onContinueWithoutAccount()
-                  }
-                },
-                enabled = !combinedLoading,
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .minimumInteractiveComponentSize()
-                  .testTag("login_skip_button")
-              ) {
-                Text(
-                  text = "Empezar sin cuenta",
-                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                  color = eqColors.loginInk
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                  imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                  contentDescription = null,
-                  tint = eqColors.loginInk.copy(alpha = 0.7f),
-                  modifier = Modifier.size(16.dp)
-                )
-              }
-            }
           }
         }
 
