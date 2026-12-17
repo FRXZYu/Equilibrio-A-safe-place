@@ -108,9 +108,9 @@ private fun LightOrb(
     val baseAngle = angle.value + sin(phase + index * 1.7f) * 0.05f
 
     val centerX = size.width * 0.5f
-    val centerY = size.height * 0.42f
+    val centerY = size.height * 0.48f
     val orbitX = centerX + cos(baseAngle) * size.width * spread.value
-    val orbitY = centerY + sin(baseAngle) * size.height * spread.value * 0.62f
+    val orbitY = centerY + sin(baseAngle) * size.height * spread.value
 
     val x = centerX + (orbitX - centerX) * (1f - convergence)
     val y = size.height * 0.48f + (orbitY - size.height * 0.48f) * (1f - convergence)
