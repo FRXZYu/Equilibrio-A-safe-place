@@ -136,7 +136,8 @@ service cloud.firestore {
                          'themeMode', 'firstDayOfWeek', 'dailyGoalCount', 'confirmHabitCompletion',
                          'lastGoalChangeReason', 'equippedThemeId', 'equippedFrameId',
                          'dailyReminderEnabled', 'dailyReminderHour',
-                         'dailyReminderMinute', 'streakGuardianEnabled', 'createdAt', 'updatedAt'
+                         'dailyReminderMinute', 'streakGuardianEnabled', 'createdAt', 'updatedAt',
+                         'hexagonWindowDays'
                        ]) &&
                        isValidUserAccount(incoming(), userId);
 
@@ -154,7 +155,8 @@ service cloud.firestore {
                          'themeMode', 'firstDayOfWeek', 'dailyGoalCount', 'confirmHabitCompletion',
                          'lastGoalChangeReason', 'equippedThemeId', 'equippedFrameId',
                          'dailyReminderEnabled', 'dailyReminderHour',
-                         'dailyReminderMinute', 'streakGuardianEnabled', 'updatedAt'
+                         'dailyReminderMinute', 'streakGuardianEnabled', 'updatedAt',
+                         'hexagonWindowDays'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
@@ -175,7 +177,7 @@ service cloud.firestore {
                            'userId', 'missionId', 'dimensionIndex', 'title', 'description',
                            'benefit', 'durationLabel', 'durationMinutes', 'frequency', 'habit',
                            'expReward', 'difficulty', 'habitDays', 'habitEndRule',
-                           'habitRepeatWeeks', 'createdAtMillis', 'updatedAt'
+                           'habitRepeatWeeks', 'createdAtMillis', 'updatedAt', 'steps'
                          ]) &&
                          isValidCustomMission(incoming(), userId);
 
@@ -187,7 +189,7 @@ service cloud.firestore {
                            'missionId', 'dimensionIndex', 'title', 'description', 'benefit',
                            'durationLabel', 'durationMinutes', 'frequency', 'habit', 'expReward',
                            'difficulty', 'habitDays', 'habitEndRule', 'habitRepeatWeeks',
-                           'createdAtMillis', 'updatedAt'
+                           'createdAtMillis', 'updatedAt', 'steps'
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(missionId);
@@ -308,6 +310,21 @@ service cloud.firestore {
 
         allow delete: if isOwner(userId) && isValidId(cosmeticId);
       }
+    }
+
+    // Contenido vivo escrito por el autor de la app (mensajes, reto semanal, ideas).
+    // La app solo lee; la escritura se hace desde la consola de Firebase.
+    match /contentMessages/{dateKey} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /contentWeekly/{weekKey} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+    match /contentIdeas/{ideaId} {
+      allow read: if isSignedIn();
+      allow write: if false;
     }
   }
 }

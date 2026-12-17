@@ -186,7 +186,8 @@ object CloudSyncHelper : CloudSyncGateway {
                 habitDays = (d["habitDays"] as? String).orEmpty(),
                 habitEndRule = (d["habitEndRule"] as? String).orEmpty().ifBlank { "Nunca" },
                 createdAtMillis = (d["createdAtMillis"] as? Number)?.toLong() ?: 0L,
-                habitRepeatWeeks = ((d["habitRepeatWeeks"] as? Number)?.toInt() ?: 1).coerceIn(1, 8)
+                habitRepeatWeeks = ((d["habitRepeatWeeks"] as? Number)?.toInt() ?: 1).coerceIn(1, 8),
+                steps = (d["steps"] as? List<*>)?.mapNotNull { it as? String }?.joinToString("\n").orEmpty()
               )
             }
           }.onFailure { err ->
@@ -342,6 +343,31 @@ object CloudSyncHelper : CloudSyncGateway {
     }
   }
 
+  /** Borra el documento del usuario y todas sus subcolecciones de Firestore. */
+  suspend fun deleteAllCloudUserData(context: Context): Result<Unit> {
+    val appContext = context.applicationContext
+    val uid = currentUserUid(appContext)
+      ?: return Result.success(Unit)
+    val db = getDbOrNull(appContext)
+      ?: return Result.failure(IllegalStateException("Firestore no está inicializado"))
+
+    return runCatching {
+      val userRef = db.collection("users").document(uid)
+      val subcollections = listOf(
+        "customMissions", "completions", "streakFreezes", "dailyPlans", "cosmetics"
+      )
+      for (collection in subcollections) {
+        val docs = userRef.collection(collection).get().await().documents
+        docs.chunked(400).forEach { chunk ->
+          val batch = db.batch()
+          chunk.forEach { doc -> batch.delete(doc.reference) }
+          batch.commit().await()
+        }
+      }
+      userRef.delete().await()
+    }
+  }
+
   suspend fun clearLocalUserData(context: Context) {
     val appContext = context.applicationContext
     AssessmentRepository(appContext).resetAssessment()
@@ -472,6 +498,7 @@ object CloudSyncHelper : CloudSyncGateway {
           "lastGoalChangeReason" to appPrefs.lastGoalChangeReason.take(400),
           "equippedThemeId" to appPrefs.equippedThemeId.ifBlank { com.equilibrio.model.CosmeticCatalog.DEFAULT_THEME_ID }.take(60),
           "equippedFrameId" to appPrefs.equippedFrameId.ifBlank { com.equilibrio.model.CosmeticCatalog.DEFAULT_FRAME_ID }.take(60),
+          "hexagonWindowDays" to appPrefs.hexagonWindowDays.coerceIn(7, 30),
           "dailyReminderEnabled" to notifPrefs.dailyReminderEnabled,
           "dailyReminderHour" to notifPrefs.dailyReminderHour.coerceIn(0, 23),
           "dailyReminderMinute" to notifPrefs.dailyReminderMinute.coerceIn(0, 59),
@@ -630,6 +657,7 @@ object CloudSyncHelper : CloudSyncGateway {
         "habitEndRule" to mission.habitEndRule.take(80),
         "habitRepeatWeeks" to mission.habitRepeatWeeks.coerceIn(1, 8),
         "createdAtMillis" to mission.createdAtMillis.coerceAtLeast(0L),
+        "steps" to mission.steps.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.take(8),
         "updatedAt" to FieldValue.serverTimestamp()
       )
       db.collection("users").document(uid).collection("customMissions").document(docId).set(payload).await()

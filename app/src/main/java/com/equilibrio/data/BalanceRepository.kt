@@ -152,20 +152,30 @@ class BalanceRepository(
     list.filter { it.date in validDays }
   }
 
-  val realScores: Flow<Map<Int, Int>> = combine(completionsLast14Days, currentDayKey) { completions14d, _ ->
-    HexagonCalculator.calculateRealScores(completions14d, dayKey)
+  /** Ventana configurable del hexágono (7/14/30 días), leída de las preferencias. */
+  private val hexagonWindowDays: Flow<Int> = assessmentRepository.appPrefsFlow
+    .map { it.hexagonWindowDays.coerceIn(7, 90) }
+
+  val completionsInHexagonWindow: Flow<List<CompletionRecord>> =
+    combine(allCompletions, currentDayKey, hexagonWindowDays) { list, _, days ->
+      val validDays = dayKey.getRangeLastDays(days).toSet()
+      list.filter { it.date in validDays }
+    }
+
+  val realScores: Flow<Map<Int, Int>> = combine(completionsInHexagonWindow, currentDayKey, hexagonWindowDays) { completions, _, days ->
+    HexagonCalculator.calculateRealScores(completions, dayKey, days = days)
   }
 
-  val realScoresFloat: Flow<Map<Int, Float>> = combine(completionsLast14Days, currentDayKey) { completions14d, _ ->
-    HexagonCalculator.calculateRealScoresFloat(completions14d, dayKey)
+  val realScoresFloat: Flow<Map<Int, Float>> = combine(completionsInHexagonWindow, currentDayKey, hexagonWindowDays) { completions, _, days ->
+    HexagonCalculator.calculateRealScoresFloat(completions, dayKey, days = days)
   }
 
-  val actionsByDimension14d: Flow<Map<Int, Int>> = combine(completionsLast14Days, currentDayKey) { completions14d, _ ->
-    HexagonCalculator.calculateActionsByDimension14d(completions14d, dayKey)
+  val actionsByDimension14d: Flow<Map<Int, Int>> = combine(completionsInHexagonWindow, currentDayKey, hexagonWindowDays) { completions, _, days ->
+    HexagonCalculator.calculateActionsByDimension(completions, dayKey, days)
   }
 
-  val expByDimension14d: Flow<Map<Int, Int>> = combine(completionsLast14Days, currentDayKey) { completions14d, _ ->
-    HexagonCalculator.calculateExpByDimension14d(completions14d, dayKey)
+  val expByDimension14d: Flow<Map<Int, Int>> = combine(completionsInHexagonWindow, currentDayKey, hexagonWindowDays) { completions, _, days ->
+    HexagonCalculator.calculateExpByDimension(completions, dayKey, days)
   }
 
   val helpfulnessSummary: Flow<HelpfulnessSummary> = allCompletions.map { completions ->

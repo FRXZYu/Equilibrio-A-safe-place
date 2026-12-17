@@ -703,7 +703,7 @@ fun DualLayerHexagonRadarChart(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = "Real (14d)",
+              text = "Real",
               style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
               color = eqColors.textPrimary
             )

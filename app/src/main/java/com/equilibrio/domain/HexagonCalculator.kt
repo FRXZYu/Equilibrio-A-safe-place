@@ -32,6 +32,13 @@ object HexagonCalculator {
   const val DEFAULT_OBJETIVO_EXP = 140
 
   /**
+   * Objetivo de acciones por dimensión para una ventana de [days] días.
+   * Mantiene la misma exigencia (~5 acciones cada 14 días) al cambiar la ventana.
+   */
+  fun objetivoForDays(days: Int): Int =
+    ((days.coerceIn(1, 90) * DEFAULT_OBJETIVO_ACCIONES + 7) / 14).coerceAtLeast(1)
+
+  /**
    * Mapa de metas orientativas por dimensión (índices 0 a 5).
    */
   val DEFAULT_OBJETIVOS: Map<Int, Int> = (0..5).associateWith { DEFAULT_OBJETIVO_ACCIONES }
@@ -45,12 +52,15 @@ object HexagonCalculator {
   fun calculateRealScores(
     completions: List<CompletionRecord>,
     dayKey: DayKey = DayKey.DEFAULT,
-    objetivos: Map<Int, Int> = DEFAULT_OBJETIVOS
+    objetivos: Map<Int, Int>? = null,
+    days: Int = 14
   ): Map<Int, Int> {
-    val actionsByDim = calculateActionsByDimension14d(completions, dayKey)
+    val window = days.coerceIn(1, 90)
+    val targets = objetivos ?: (0..5).associateWith { objetivoForDays(window) }
+    val actionsByDim = calculateActionsByDimension(completions, dayKey, window)
     return (0..5).associateWith { dim ->
       val count = actionsByDim[dim] ?: 0
-      val objetivo = objetivos[dim] ?: DEFAULT_OBJETIVO_ACCIONES
+      val objetivo = targets[dim] ?: objetivoForDays(window)
       if (objetivo > 0) {
         minOf(10, (10 * count) / objetivo)
       } else {
@@ -65,12 +75,15 @@ object HexagonCalculator {
   fun calculateRealScoresFloat(
     completions: List<CompletionRecord>,
     dayKey: DayKey = DayKey.DEFAULT,
-    objetivos: Map<Int, Int> = DEFAULT_OBJETIVOS
+    objetivos: Map<Int, Int>? = null,
+    days: Int = 14
   ): Map<Int, Float> {
-    val actionsByDim = calculateActionsByDimension14d(completions, dayKey)
+    val window = days.coerceIn(1, 90)
+    val targets = objetivos ?: (0..5).associateWith { objetivoForDays(window) }
+    val actionsByDim = calculateActionsByDimension(completions, dayKey, window)
     return (0..5).associateWith { dim ->
       val count = actionsByDim[dim] ?: 0
-      val objetivo = objetivos[dim] ?: DEFAULT_OBJETIVO_ACCIONES
+      val objetivo = targets[dim] ?: objetivoForDays(window)
       if (objetivo > 0) {
         minOf(10f, (10f * count) / objetivo.toFloat())
       } else {
@@ -82,11 +95,12 @@ object HexagonCalculator {
   /**
    * Cuenta acciones únicas (missionId + date) por dimensión en los últimos 14 días.
    */
-  fun calculateActionsByDimension14d(
+  fun calculateActionsByDimension(
     completions: List<CompletionRecord>,
-    dayKey: DayKey = DayKey.DEFAULT
+    dayKey: DayKey = DayKey.DEFAULT,
+    days: Int = 14
   ): Map<Int, Int> {
-    val validDays = dayKey.getRangeLastDays(14).toSet()
+    val validDays = dayKey.getRangeLastDays(days.coerceIn(1, 90)).toSet()
     val uniqueRecent = completions
       .filter { it.date in validDays && it.dimensionIndex in 0..5 }
       .distinctBy { "${it.missionId}_${it.date}" }
@@ -98,14 +112,21 @@ object HexagonCalculator {
     return counts
   }
 
+  /** Compatibilidad con la ventana fija de 14 días. */
+  fun calculateActionsByDimension14d(
+    completions: List<CompletionRecord>,
+    dayKey: DayKey = DayKey.DEFAULT
+  ): Map<Int, Int> = calculateActionsByDimension(completions, dayKey, 14)
+
   /**
    * Suma la EXP acumulada por dimensión durante los últimos 14 días.
    */
-  fun calculateExpByDimension14d(
+  fun calculateExpByDimension(
     completions: List<CompletionRecord>,
-    dayKey: DayKey = DayKey.DEFAULT
+    dayKey: DayKey = DayKey.DEFAULT,
+    days: Int = 14
   ): Map<Int, Int> {
-    val validDays = dayKey.getRangeLastDays(14).toSet()
+    val validDays = dayKey.getRangeLastDays(days.coerceIn(1, 90)).toSet()
     val uniqueRecent = completions
       .filter { it.date in validDays && it.dimensionIndex in 0..5 }
       .distinctBy { "${it.missionId}_${it.date}" }
@@ -116,6 +137,12 @@ object HexagonCalculator {
     }
     return totals
   }
+
+  /** Compatibilidad con la ventana fija de 14 días. */
+  fun calculateExpByDimension14d(
+    completions: List<CompletionRecord>,
+    dayKey: DayKey = DayKey.DEFAULT
+  ): Map<Int, Int> = calculateExpByDimension(completions, dayKey, 14)
 
   fun calculateEarnedExp(completions: List<CompletionRecord>): Int =
     completions.sumOf { it.expAwarded.coerceAtLeast(0) }
@@ -192,6 +219,16 @@ object HexagonCalculator {
     dayKey: DayKey = DayKey.DEFAULT
   ): Int {
     val validDays = dayKey.getRangeLastDays(14).toSet()
+    return completions.map { it.date }.filter { it in validDays }.toSet().size
+  }
+
+  /** Días activos en una ventana configurable. */
+  fun calculateActiveDays(
+    completions: List<CompletionRecord>,
+    dayKey: DayKey = DayKey.DEFAULT,
+    days: Int = 14
+  ): Int {
+    val validDays = dayKey.getRangeLastDays(days.coerceIn(1, 90)).toSet()
     return completions.map { it.date }.filter { it in validDays }.toSet().size
   }
 

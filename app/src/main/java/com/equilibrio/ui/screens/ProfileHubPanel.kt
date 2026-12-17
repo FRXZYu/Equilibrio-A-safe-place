@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -165,6 +166,7 @@ internal fun ProfileHubPanel(
   onSaveProfileInline: (name: String) -> Unit,
   onConnectCloud: (openEmailDirectly: Boolean) -> Unit = {},
   onSignOut: (() -> Unit)?,
+  onDeleteAccount: (() -> Unit)? = null,
   sharedTransitionScope: SharedTransitionScope? = null,
   animatedVisibilityScope: AnimatedVisibilityScope? = null,
   modifier: Modifier = Modifier
@@ -530,32 +532,88 @@ internal fun ProfileHubPanel(
           )
         }
 
-        // Cerrar sesión como texto discreto al final
-        if (onSignOut != null) {
-          var isSigningOut by remember { mutableStateOf(false) }
-          Box(
+        // Cuenta: cerrar sesión o eliminar la cuenta y sus datos
+        if (onSignOut != null || onDeleteAccount != null) {
+          var showSignOutConfirm by remember { mutableStateOf(false) }
+          var showDeleteConfirm by remember { mutableStateOf(false) }
+
+          Column(
             modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
+            horizontalAlignment = Alignment.CenterHorizontally
           ) {
-            TextButton(
-              onClick = {
-                if (!isSigningOut) {
-                  isSigningOut = true
-                  onSignOut()
+            if (onSignOut != null) {
+              TextButton(
+                onClick = { showSignOutConfirm = true },
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier
+                  .minimumInteractiveComponentSize()
+                  .testTag("btn_sign_out")
+              ) {
+                Text(
+                  text = "Cerrar sesión",
+                  style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                  color = eqColors.alertText.copy(alpha = 0.88f)
+                )
+              }
+            }
+
+            if (onDeleteAccount != null) {
+              TextButton(
+                onClick = { showDeleteConfirm = true },
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier
+                  .minimumInteractiveComponentSize()
+                  .testTag("btn_delete_account")
+              ) {
+                Text(
+                  text = "Eliminar cuenta y datos",
+                  style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                  color = eqColors.textTertiary
+                )
+              }
+            }
+          }
+
+          if (showSignOutConfirm && onSignOut != null) {
+            AlertDialog(
+              onDismissRequest = { showSignOutConfirm = false },
+              title = { Text("¿Cerrar sesión?", style = MaterialTheme.typography.titleLarge) },
+              text = { Text("Tu progreso local se limpiará de este dispositivo. Podrás recuperarlo al volver a iniciar sesión.") },
+              confirmButton = {
+                TextButton(
+                  onClick = {
+                    showSignOutConfirm = false
+                    onSignOut()
+                  },
+                  modifier = Modifier.testTag("btn_confirm_sign_out")
+                ) { Text("Cerrar sesión") }
+              },
+              dismissButton = {
+                TextButton(onClick = { showSignOutConfirm = false }) { Text("Cancelar") }
+              }
+            )
+          }
+
+          if (showDeleteConfirm && onDeleteAccount != null) {
+            AlertDialog(
+              onDismissRequest = { showDeleteConfirm = false },
+              title = { Text("¿Eliminar cuenta y datos?", style = MaterialTheme.typography.titleLarge) },
+              text = { Text("Se borrarán tu cuenta, tus misiones, tu historial y tu respaldo en la nube. Esta acción no se puede deshacer.") },
+              confirmButton = {
+                TextButton(
+                  onClick = {
+                    showDeleteConfirm = false
+                    onDeleteAccount()
+                  },
+                  modifier = Modifier.testTag("btn_confirm_delete_account")
+                ) {
+                  Text("Sí, eliminar", color = eqColors.alertText)
                 }
               },
-              enabled = !isSigningOut,
-              contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("btn_sign_out")
-            ) {
-              Text(
-                text = "Cerrar sesión",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = eqColors.alertText.copy(alpha = 0.88f)
-              )
-            }
+              dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
+              }
+            )
           }
         }
 

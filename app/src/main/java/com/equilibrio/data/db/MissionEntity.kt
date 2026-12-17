@@ -23,11 +23,13 @@ data class MissionEntity(
   val habitDays: String = "",
   val habitEndRule: String = "Nunca",
   val createdAtMillis: Long = 0L,
-  val habitRepeatWeeks: Int = 1
+  val habitRepeatWeeks: Int = 1,
+  val steps: String = ""
 ) {
   fun toBalanceMission(): BalanceMission {
     val dim = DimensionsProvider.dimensions.getOrNull(dimensionIndex) ?: DimensionsProvider.dimensions[0]
     val parsedDays = HabitScheduleEvaluator.parseHabitDays(habitDays)
+    val realSteps = steps.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.take(8)
     return BalanceMission(
       id = id,
       dimensionIndex = dimensionIndex,
@@ -35,11 +37,15 @@ data class MissionEntity(
       title = title,
       summary = description.take(70),
       description = description,
-      steps = listOf(
-        "Reserva ${durationLabel.lowercase()} sin prisas para esta acción.",
-        description,
-        "Al terminar, anota cómo te hizo sentir."
-      ),
+      steps = if (realSteps.isNotEmpty()) {
+        realSteps
+      } else {
+        listOf(
+          "Reserva ${durationLabel.lowercase()} sin prisas para esta acción.",
+          description,
+          "Al terminar, anota cómo te hizo sentir."
+        )
+      },
       benefit = benefit,
       durationLabel = durationLabel,
       durationMinutes = durationMinutes,

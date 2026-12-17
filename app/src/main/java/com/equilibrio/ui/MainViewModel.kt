@@ -564,6 +564,30 @@ class MainViewModel @JvmOverloads constructor(
     }
   }
 
+  /**
+   * Elimina el respaldo en la nube, la cuenta de Firebase y todo lo local.
+   * Si Firebase exige un inicio de sesión reciente, la cuenta queda abierta
+   * pero los datos locales sí se limpian.
+   */
+  fun deleteAccountAndData() {
+    val app = getApplication<Application>()
+    viewModelScope.launch {
+      withContext(NonCancellable) {
+        runCatching { CloudSyncHelper.deleteAllCloudUserData(app) }
+        runCatching { FirebaseAuth.getInstance().currentUser?.delete() }
+        runCatching { FirebaseAuth.getInstance().signOut() }
+        runCatching { CloudSyncHelper.clearLocalUserData(app) }
+      }
+      pendingName = ""
+      pendingPhotoUri = null
+      pendingEmail = ""
+      returnHomeAfterAuth = false
+      openedEmailDirectlyFromHome = false
+      _selectedHomeTab.value = HomeTab.DEFAULT.index
+      _uiState.value = AppScreenState.Login()
+    }
+  }
+
   fun onScoreChanged(dimensionIndex: Int, score: Int) {
     if (dimensionIndex !in 0 until DimensionsProvider.dimensions.size) return
     val safeScore = score.coerceIn(1, 10)

@@ -455,6 +455,8 @@ class UiFlowCrashReproductionTest {
     composeRule.onNodeWithTag("settings_section_about").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("btn_sign_out").performScrollTo().performClick()
     composeRule.waitForIdle()
+    composeRule.onNodeWithTag("btn_confirm_sign_out").performClick()
+    composeRule.waitForIdle()
     assertTrue(signedOut)
   }
 

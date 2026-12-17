@@ -334,8 +334,7 @@ object WeeklyChallengeProvider {
     return buildChallenge(dimIndex = lowestDim, seed = seed)
   }
 
-  fun buildChallenge(dimIndex: Int, seed: IsoWeekSeed): BalanceMission {
-    val safeDim = dimIndex.coerceIn(0, 5)
+  fun buildChallenge(dimIndex: Int, seed: IsoWeekSeed): BalanceMission {    val safeDim = dimIndex.coerceIn(0, 5)
     val templates = templatesByDimension[safeDim].orEmpty().ifEmpty {
       templatesByDimension.getValue(0)
     }
@@ -354,6 +353,48 @@ object WeeklyChallengeProvider {
       benefit = template.benefit,
       durationLabel = "${template.durationMinutes} min",
       durationMinutes = template.durationMinutes,
+      isPriorityFocus = true,
+      isCompleted = false,
+      isSavedForLater = false,
+      isCustom = false,
+      frequency = "Reto semanal",
+      isHabit = false,
+      expReward = WEEKLY_CHALLENGE_EXP,
+      baseExpReward = WEEKLY_CHALLENGE_EXP,
+      isWeaknessFocus = true,
+      hasMultiplier = false,
+      difficulty = "Reto semanal",
+      countsTowardDailyCap = false,
+      isWeeklyChallenge = true
+    )
+  }
+
+  /** Reto semanal escrito a mano desde la nube, con el mismo formato que el local. */
+  fun buildRemoteChallenge(
+    remote: com.equilibrio.model.RemoteWeeklyChallenge,
+    dayKey: DayKey = DayKey.DEFAULT
+  ): BalanceMission {
+    val seed = currentIsoWeekSeed(dayKey)
+    val safeDim = remote.dimensionIndex.coerceIn(0, 5)
+    val dimTitle = dimensionTitles[safeDim] ?: "Equilibrio"
+    val minutes = remote.durationMinutes.coerceIn(1, 120)
+    val safeSteps = remote.steps.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+
+    return BalanceMission(
+      id = "${ID_PREFIX}${seed.seedKey}_d${safeDim}_t0",
+      dimensionIndex = safeDim,
+      dimensionTitle = dimTitle,
+      title = remote.title.ifBlank { "Reto de la semana" },
+      summary = remote.summary.ifBlank { remote.description },
+      description = remote.description.ifBlank { remote.summary },
+      steps = if (safeSteps.isNotEmpty()) {
+        safeSteps
+      } else {
+        listOf("Dedica unos minutos a este reto con calma.")
+      },
+      benefit = remote.benefit,
+      durationLabel = "$minutes min",
+      durationMinutes = minutes,
       isPriorityFocus = true,
       isCompleted = false,
       isSavedForLater = false,

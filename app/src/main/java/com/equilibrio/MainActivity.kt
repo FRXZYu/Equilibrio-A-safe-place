@@ -26,6 +26,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.equilibrio.data.AppThemeMode
 import com.equilibrio.data.BalanceRepository
+import com.equilibrio.data.RemoteContentRepository
+import com.equilibrio.domain.DayKey
+import com.equilibrio.domain.WeeklyChallengeProvider
 import com.equilibrio.ui.AppScreenState
 import com.equilibrio.ui.HomeTab
 import com.equilibrio.ui.MainViewModel
@@ -40,6 +43,7 @@ import com.equilibrio.ui.screens.ReportScreen
 import com.equilibrio.ui.screens.TransitionScreen
 import com.equilibrio.ui.theme.MyApplicationTheme
 import com.equilibrio.widget.EquilibrioWidgetUpdater
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -65,6 +69,13 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
+    lifecycleScope.launch {
+      RemoteContentRepository.refresh(
+        context = this@MainActivity,
+        todayKey = DayKey.DEFAULT.today(),
+        weekSeedKey = WeeklyChallengeProvider.currentIsoWeekSeed().seedKey
+      )
+    }
     applyTargetTabFromIntent(intent)
 
     setContent {
@@ -311,6 +322,11 @@ fun EquilibrioApp(
           },
           onSignOut = if (isCloudSignedIn) {
             { viewModel.signOut(credentialManager) }
+          } else {
+            null
+          },
+          onDeleteAccount = if (isCloudSignedIn) {
+            { viewModel.deleteAccountAndData() }
           } else {
             null
           }

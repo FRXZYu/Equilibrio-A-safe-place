@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,10 +33,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,11 +55,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -67,7 +74,10 @@ import com.equilibrio.model.DimensionsProvider
 import com.equilibrio.ui.components.bouncyClick
 import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
+import com.equilibrio.data.RemoteContentRepository
+import com.equilibrio.data.StepSuggestionEngine
 import com.equilibrio.ui.theme.equilibrioColors
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 private val missionWeekDays = listOf(
@@ -108,8 +118,15 @@ fun CreateMissionDialog(
   var repeatMode by remember { mutableIntStateOf(0) } // 0 solo hoy, 1 cada día, 2 días específicos
   var habitEndRule by remember { mutableStateOf("Nunca") }
   val habitDays = remember { mutableStateListOf("Lun", "Mié", "Vie") }
+  val missionSteps = remember { mutableStateListOf<String>() }
+  var newStepText by remember { mutableStateOf("") }
   var showTitleError by remember { mutableStateOf(false) }
   var showDaysError by remember { mutableStateOf(false) }
+  val context = LocalContext.current
+  val remoteIdeas = remember { RemoteContentRepository.cachedMissionIdeas(context) }
+  val scope = rememberCoroutineScope()
+  var isSuggestingSteps by remember { mutableStateOf(false) }
+  var suggestionError by remember { mutableStateOf<String?>(null) }
 
   val safeDimIndex = selectedDimIndex.coerceIn(0, (dimensions.size - 1).coerceAtLeast(0))
   val selectedDimension = dimensions.getOrElse(safeDimIndex) { dimensions.first() }
@@ -240,6 +257,52 @@ fun CreateMissionDialog(
                   },
                   note = note,
                   onNoteChange = { note = it },
+                  ideas = remoteIdeas,
+                  onIdeaSelected = { idea ->
+                    title = idea.title
+                    note = idea.description
+                    selectedDimIndex = idea.dimensionIndex.coerceIn(0, dimensions.lastIndex)
+                    selectedMinutes = idea.durationMinutes
+                    missionSteps.clear()
+                    missionSteps.addAll(idea.steps.take(8))
+                  },
+                  steps = missionSteps.toList(),
+                  newStepText = newStepText,
+                  onNewStepTextChange = { newStepText = it },
+                  onAddStep = {
+                    val clean = newStepText.trim()
+                    if (clean.isNotEmpty() && missionSteps.size < 8) {
+                      missionSteps.add(clean)
+                      newStepText = ""
+                    }
+                  },
+                  onRemoveStep = { index -> missionSteps.removeAt(index) },
+                  isSuggestingSteps = isSuggestingSteps,
+                  suggestionError = suggestionError,
+                  onSuggestSteps = {
+                    if (!isSuggestingSteps && missionSteps.size < 8) {
+                      scope.launch {
+                        isSuggestingSteps = true
+                        suggestionError = null
+                        StepSuggestionEngine.suggestSteps(
+                          context = context,
+                          title = title,
+                          dimensionTitle = selectedDimension.title,
+                          durationMinutes = selectedMinutes
+                        ).fold(
+                          onSuccess = { suggested ->
+                            suggested.forEach { stepText ->
+                              if (missionSteps.size < 8) missionSteps.add(stepText)
+                            }
+                          },
+                          onFailure = {
+                            suggestionError = "No pudimos sugerir pasos ahora. Escríbelos a mano."
+                          }
+                        )
+                        isSuggestingSteps = false
+                      }
+                    }
+                  },
                   showTitleError = showTitleError,
                   examples = missionExamples[safeDimIndex].orEmpty(),
                   onExampleSelected = { title = it },
@@ -327,7 +390,8 @@ fun CreateMissionDialog(
                         minutes = selectedMinutes,
                         repeatMode = repeatMode,
                         habitDays = habitDays.toList(),
-                        habitEndRule = habitEndRule
+                        habitEndRule = habitEndRule,
+                        steps = missionSteps.toList()
                       )
                     )
                   }
@@ -373,6 +437,16 @@ private fun StepWhat(
   onTitleChange: (String) -> Unit,
   note: String,
   onNoteChange: (String) -> Unit,
+  ideas: List<com.equilibrio.model.RemoteMissionIdea>,
+  onIdeaSelected: (com.equilibrio.model.RemoteMissionIdea) -> Unit,
+  steps: List<String>,
+  newStepText: String,
+  onNewStepTextChange: (String) -> Unit,
+  onAddStep: () -> Unit,
+  onRemoveStep: (Int) -> Unit,
+  isSuggestingSteps: Boolean,
+  suggestionError: String?,
+  onSuggestSteps: () -> Unit,
   showTitleError: Boolean,
   examples: List<String>,
   onExampleSelected: (String) -> Unit,
@@ -425,6 +499,36 @@ private fun StepWhat(
           color = eqColors.alertText,
           modifier = Modifier.padding(top = 4.dp, start = 4.dp)
         )
+      }
+    }
+
+    if (ideas.isNotEmpty()) {
+      Column {
+        Text(
+          text = "Ideas de Juan",
+          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+          color = eqColors.textTertiary
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          ideas.take(6).forEach { idea ->
+            Surface(
+              shape = RoundedCornerShape(50),
+              color = eqColors.accentPrimary.copy(alpha = 0.12f),
+              modifier = Modifier.bouncyClick { onIdeaSelected(idea) }
+            ) {
+              Text(
+                text = idea.title,
+                style = MaterialTheme.typography.labelSmall,
+                color = eqColors.accentText,
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+              )
+            }
+          }
+        }
       }
     }
 
@@ -498,6 +602,136 @@ private fun StepWhat(
         ),
         modifier = Modifier.fillMaxWidth()
       )
+    }
+
+    Column {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+      ) {
+        Text(
+          text = "Pasos para completarla",
+          style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+          color = eqColors.textPrimary
+        )
+        TextButton(
+          onClick = onSuggestSteps,
+          enabled = !isSuggestingSteps && steps.size < 8,
+          contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+        ) {
+          if (isSuggestingSteps) {
+            CircularProgressIndicator(
+              modifier = Modifier.size(13.dp),
+              strokeWidth = 2.dp,
+              color = eqColors.accentPrimary
+            )
+          } else {
+            Icon(
+              imageVector = Icons.Default.AutoAwesome,
+              contentDescription = null,
+              tint = eqColors.accentPrimary,
+              modifier = Modifier.size(14.dp)
+            )
+          }
+          Spacer(modifier = Modifier.width(4.dp))
+          Text(
+            text = if (isSuggestingSteps) "Sugiriendo…" else "Sugerir IA",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = eqColors.accentText
+          )
+        }
+      }
+      if (suggestionError != null) {
+        Text(
+          text = suggestionError,
+          style = MaterialTheme.typography.labelSmall,
+          color = eqColors.alertText
+        )
+      }
+      Spacer(modifier = Modifier.height(6.dp))
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        OutlinedTextField(
+          value = newStepText,
+          onValueChange = onNewStepTextChange,
+          placeholder = {
+            Text(
+              "Ej: Abre el cuaderno y anota el tema",
+              style = MaterialTheme.typography.bodyMedium,
+              color = eqColors.textTertiary
+            )
+          },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+          keyboardActions = KeyboardActions(onDone = { onAddStep() }),
+          shape = RoundedCornerShape(14.dp),
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Color.Transparent,
+            unfocusedBorderColor = Color.Transparent,
+            focusedContainerColor = eqColors.surfaceElevated,
+            unfocusedContainerColor = eqColors.surfaceVariant,
+            focusedTextColor = eqColors.textPrimary,
+            unfocusedTextColor = eqColors.textPrimary,
+            cursorColor = eqColors.accentPrimary
+          ),
+          modifier = Modifier
+            .weight(1f)
+            .testTag("input_mission_step")
+        )
+        IconButton(
+          onClick = onAddStep,
+          enabled = newStepText.isNotBlank() && steps.size < 8,
+          modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(
+              if (newStepText.isNotBlank() && steps.size < 8) eqColors.accentPrimary else eqColors.surfaceVariant
+            )
+            .testTag("btn_add_mission_step")
+        ) {
+          Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = "Añadir paso",
+            tint = if (newStepText.isNotBlank() && steps.size < 8) eqColors.onAccentPrimary else eqColors.textTertiary,
+            modifier = Modifier.size(20.dp)
+          )
+        }
+      }
+      if (steps.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          steps.forEachIndexed { index, stepText ->
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(eqColors.surfaceVariant)
+                .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(
+                text = "${index + 1}. $stepText",
+                style = MaterialTheme.typography.bodySmall,
+                color = eqColors.textPrimary,
+                modifier = Modifier.weight(1f)
+              )
+              IconButton(
+                onClick = { onRemoveStep(index) },
+                modifier = Modifier.size(32.dp)
+              ) {
+                Icon(
+                  imageVector = Icons.Default.Close,
+                  contentDescription = "Quitar paso ${index + 1}",
+                  tint = eqColors.textTertiary,
+                  modifier = Modifier.size(15.dp)
+                )
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
@@ -851,7 +1085,8 @@ private fun buildMission(
   minutes: Int,
   repeatMode: Int,
   habitDays: List<String>,
-  habitEndRule: String
+  habitEndRule: String,
+  steps: List<String>
 ): BalanceMission {
   val cleanTitle = title.trim()
   val cleanNote = note.trim()
@@ -884,6 +1119,7 @@ private fun buildMission(
       minutes <= 15 -> "Media"
       else -> "Exigente"
     },
-    createdAtMillis = System.currentTimeMillis()
+    createdAtMillis = System.currentTimeMillis(),
+    steps = steps.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
   )
 }

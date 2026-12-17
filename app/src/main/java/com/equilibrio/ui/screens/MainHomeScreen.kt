@@ -105,6 +105,7 @@ import com.equilibrio.data.db.MissionEntity
 import com.equilibrio.domain.CompletionRecord
 import com.equilibrio.domain.DailyMessageContent
 import com.equilibrio.domain.DailyMessageEngine
+import com.equilibrio.data.RemoteContentRepository
 import com.equilibrio.domain.DailyMessageKind
 import com.equilibrio.domain.HabitScheduleEvaluator
 import com.equilibrio.domain.HexagonCalculator
@@ -163,6 +164,7 @@ fun MainHomeScreen(
   onSyncNow: (onComplete: (Boolean, String) -> Unit) -> Unit = { cb -> cb(true, "Sincronizado") },
   onConnectCloud: (openEmailDirectly: Boolean) -> Unit = {},
   onSignOut: (() -> Unit)? = null,
+  onDeleteAccount: (() -> Unit)? = null,
   modifier: Modifier = Modifier
 ) {
   var fallbackTab by remember { mutableIntStateOf(selectedTab.coerceIn(0, 3)) }
@@ -236,7 +238,7 @@ fun MainHomeScreen(
     val lastMorning = balanceRepository.assessmentRepository.getLastMorningMessageDate()
     val lastEvening = balanceRepository.assessmentRepository.getLastEveningMessageDate()
     if (!initialDailyMessageResolved) {
-      val candidate = DailyMessageEngine.resolveMessageForOpen(
+      val localCandidate = DailyMessageEngine.resolveMessageForOpen(
         userName = syncedProfile.name,
         hourOfDay = hour,
         todayKey = currentDayKey,
@@ -245,6 +247,17 @@ fun MainHomeScreen(
         todayCompletions = todayCompletions,
         activeStreakDays = syncedProfile.activeStreakDays
       )
+      val remoteMorning = RemoteContentRepository.cachedDailyMessage(context, currentDayKey)
+      val candidate = localCandidate?.let { msg ->
+        if (msg.kind == DailyMessageKind.MORNING_GREETING && remoteMorning != null) {
+          msg.copy(
+            title = remoteMorning.title.ifBlank { msg.title },
+            body = remoteMorning.body.ifBlank { msg.body }
+          )
+        } else {
+          msg
+        }
+      }
       initialDailyMessageResolved = true
       if (candidate != null) {
         activeDailyMessage = candidate
@@ -464,11 +477,17 @@ fun MainHomeScreen(
   }
 
   val weeklyChallenge = remember(realScores, report.scores, currentDayKey, todayCompletedIds, todayCompletionMap, savedMissionIds) {
-    val baseChallenge = WeeklyChallengeProvider.getChallengeForWeek(
-      realScores = realScores,
-      perceivedScores = report.scores,
-      dayKey = balanceRepository.dayKey
-    )
+    val weekSeedKey = WeeklyChallengeProvider.currentIsoWeekSeed(balanceRepository.dayKey).seedKey
+    val remoteWeekly = RemoteContentRepository.cachedWeeklyChallenge(context, weekSeedKey)
+    val baseChallenge = if (remoteWeekly != null) {
+      WeeklyChallengeProvider.buildRemoteChallenge(remoteWeekly, balanceRepository.dayKey)
+    } else {
+      WeeklyChallengeProvider.getChallengeForWeek(
+        realScores = realScores,
+        perceivedScores = report.scores,
+        dayKey = balanceRepository.dayKey
+      )
+    }
     val todayRecord = todayCompletionMap[baseChallenge.id]
     baseChallenge.copy(
       isCompleted = todayCompletedIds.contains(baseChallenge.id),
@@ -960,6 +979,7 @@ fun MainHomeScreen(
           onConnectCloud(openEmail)
         },
         onSignOut = onSignOut,
+        onDeleteAccount = onDeleteAccount,
         sharedTransitionScope = sharedTransitionScope,
         settingsAnimatedVisibilityScope = this@AnimatedVisibility
       )
@@ -1304,7 +1324,8 @@ fun MainHomeScreen(
                   habitDays = HabitScheduleEvaluator.serializeHabitDays(newMission.habitDays),
                   habitEndRule = newMission.habitEndRule,
                   createdAtMillis = newMission.createdAtMillis,
-                  habitRepeatWeeks = newMission.habitRepeatWeeks.coerceIn(1, 8)
+                  habitRepeatWeeks = newMission.habitRepeatWeeks.coerceIn(1, 8),
+                  steps = newMission.steps.joinToString("\n")
                 )
               )
               balanceRepository.ensureDailyPlanForToday(report.scores)

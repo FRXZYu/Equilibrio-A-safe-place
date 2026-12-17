@@ -36,7 +36,8 @@ data class AppPreferences(
   val accountEmail: String = "",
   val lastGoalChangeReason: String = "",
   val equippedThemeId: String = com.equilibrio.model.CosmeticCatalog.DEFAULT_THEME_ID,
-  val equippedFrameId: String = com.equilibrio.model.CosmeticCatalog.DEFAULT_FRAME_ID
+  val equippedFrameId: String = com.equilibrio.model.CosmeticCatalog.DEFAULT_FRAME_ID,
+  val hexagonWindowDays: Int = 14
 )
 
 class AssessmentRepository(context: Context) {
@@ -112,6 +113,7 @@ class AssessmentRepository(context: Context) {
     private const val KEY_GOAL_CHANGE_REASON = "key_goal_change_reason"
     private const val KEY_EQUIPPED_THEME_ID = "key_equipped_theme_id"
     private const val KEY_EQUIPPED_FRAME_ID = "key_equipped_frame_id"
+    private const val KEY_HEXAGON_WINDOW_DAYS = "key_hexagon_window_days"
     private const val KEY_LAST_MORNING_MESSAGE_DATE = "key_last_morning_message_date"
     private const val KEY_LAST_EVENING_MESSAGE_DATE = "key_last_evening_message_date"
   }
@@ -413,6 +415,7 @@ class AssessmentRepository(context: Context) {
       ?.takeIf { it.isNotBlank() } ?: com.equilibrio.model.CosmeticCatalog.DEFAULT_THEME_ID
     val equippedFrame = prefs.getString(KEY_EQUIPPED_FRAME_ID, null)
       ?.takeIf { it.isNotBlank() } ?: com.equilibrio.model.CosmeticCatalog.DEFAULT_FRAME_ID
+    val hexagonWindow = prefs.getInt(KEY_HEXAGON_WINDOW_DAYS, 14).coerceIn(7, 90)
     return AppPreferences(
       themeMode = themeMode,
       firstDayOfWeek = firstDay,
@@ -421,7 +424,8 @@ class AssessmentRepository(context: Context) {
       accountEmail = email,
       lastGoalChangeReason = reason,
       equippedThemeId = equippedTheme,
-      equippedFrameId = equippedFrame
+      equippedFrameId = equippedFrame,
+      hexagonWindowDays = hexagonWindow
     )
   }
 
@@ -431,7 +435,8 @@ class AssessmentRepository(context: Context) {
       accountEmail = update.accountEmail.trim(),
       lastGoalChangeReason = update.lastGoalChangeReason.trim(),
       equippedThemeId = update.equippedThemeId.ifBlank { com.equilibrio.model.CosmeticCatalog.DEFAULT_THEME_ID },
-      equippedFrameId = update.equippedFrameId.ifBlank { com.equilibrio.model.CosmeticCatalog.DEFAULT_FRAME_ID }
+      equippedFrameId = update.equippedFrameId.ifBlank { com.equilibrio.model.CosmeticCatalog.DEFAULT_FRAME_ID },
+      hexagonWindowDays = update.hexagonWindowDays.coerceIn(7, 90)
     )
     prefs.edit()
       .putString(KEY_THEME_MODE, clean.themeMode.name)
@@ -442,6 +447,7 @@ class AssessmentRepository(context: Context) {
       .putString(KEY_GOAL_CHANGE_REASON, clean.lastGoalChangeReason)
       .putString(KEY_EQUIPPED_THEME_ID, clean.equippedThemeId)
       .putString(KEY_EQUIPPED_FRAME_ID, clean.equippedFrameId)
+      .putInt(KEY_HEXAGON_WINDOW_DAYS, clean.hexagonWindowDays)
       .apply()
     _appPrefsFlow.value = clean
   }
@@ -562,6 +568,7 @@ class AssessmentRepository(context: Context) {
       ?.takeIf { it.isNotBlank() } ?: com.equilibrio.model.CosmeticCatalog.DEFAULT_THEME_ID
     val equippedFrameId = (cloudData["equippedFrameId"] as? String)
       ?.takeIf { it.isNotBlank() } ?: com.equilibrio.model.CosmeticCatalog.DEFAULT_FRAME_ID
+    val hexagonWindowDays = (cloudData["hexagonWindowDays"] as? Number)?.toInt()?.coerceIn(7, 30) ?: 14
 
     val dailyReminderEnabled = cloudData["dailyReminderEnabled"] as? Boolean ?: false
     val dailyReminderHour = (cloudData["dailyReminderHour"] as? Number)?.toInt()?.coerceIn(0, 23) ?: 20
@@ -636,7 +643,8 @@ class AssessmentRepository(context: Context) {
         accountEmail = email,
         lastGoalChangeReason = goalChangeReason,
         equippedThemeId = equippedThemeId,
-        equippedFrameId = equippedFrameId
+        equippedFrameId = equippedFrameId,
+        hexagonWindowDays = hexagonWindowDays
       )
     )
 

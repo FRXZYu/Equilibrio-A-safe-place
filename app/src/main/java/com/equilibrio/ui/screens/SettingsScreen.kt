@@ -207,6 +207,7 @@ fun SettingsScreen(
   onFreezeStreak: () -> Unit = {},
   onConnectCloud: (openEmailDirectly: Boolean) -> Unit = {},
   onSignOut: (() -> Unit)? = null,
+  onDeleteAccount: (() -> Unit)? = null,
   sharedTransitionScope: SharedTransitionScope? = null,
   settingsAnimatedVisibilityScope: AnimatedVisibilityScope? = null,
   modifier: Modifier = Modifier
@@ -276,6 +277,7 @@ fun SettingsScreen(
           },
           onConnectCloud = onConnectCloud,
           onSignOut = onSignOut,
+          onDeleteAccount = onDeleteAccount,
           sharedTransitionScope = sharedTransitionScope,
           animatedVisibilityScope = settingsAnimatedVisibilityScope,
           modifier = Modifier.fillMaxSize()
@@ -404,6 +406,11 @@ fun SettingsScreen(
               onSelectMode = { mode ->
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onUpdateAppPreferences(appPreferences.copy(themeMode = mode))
+              },
+              hexagonWindowDays = appPreferences.hexagonWindowDays,
+              onSelectHexagonWindow = { days ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdateAppPreferences(appPreferences.copy(hexagonWindowDays = days))
               }
             )
           }
@@ -1848,7 +1855,9 @@ private fun WeekStartOptionCard(
 @Composable
 private fun AppearanceBottomSheetContent(
   currentMode: AppThemeMode,
-  onSelectMode: (AppThemeMode) -> Unit
+  onSelectMode: (AppThemeMode) -> Unit,
+  hexagonWindowDays: Int = 14,
+  onSelectHexagonWindow: (Int) -> Unit = {}
 ) {
   val eqColors = MaterialTheme.equilibrioColors
 
@@ -1908,6 +1917,58 @@ private fun AppearanceBottomSheetContent(
           onClick = { onSelectMode(AppThemeMode.SYSTEM) },
           testTag = "btn_theme_system"
         )
+      }
+    }
+
+    SettingsOverlineLabel(text = "HEXÁGONO")
+
+    Surface(
+      shape = RoundedCornerShape(22.dp),
+      color = eqColors.surfaceCard,
+      border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Column(modifier = Modifier.padding(16.dp)) {
+        Text(
+          text = "Ventana de equilibrio",
+          style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+          color = eqColors.textPrimary
+        )
+        Text(
+          text = "Cuántos días mira el hexágono. Menos días reacciona más rápido; más días, más estable.",
+          style = MaterialTheme.typography.bodySmall,
+          color = eqColors.textSecondary
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          listOf(7 to "Semana", 14 to "Quincena", 30 to "Mes").forEach { (days, label) ->
+            val selected = hexagonWindowDays == days
+            Surface(
+              onClick = { onSelectHexagonWindow(days) },
+              shape = RoundedCornerShape(14.dp),
+              color = if (selected) eqColors.accentPrimary else eqColors.surfaceVariant,
+              modifier = Modifier
+                .weight(1f)
+                .testTag("btn_hexagon_window_$days")
+            ) {
+              Column(
+                modifier = Modifier.padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+              ) {
+                Text(
+                  text = label,
+                  style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                  color = if (selected) eqColors.onAccentPrimary else eqColors.textPrimary
+                )
+                Text(
+                  text = "$days días",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = if (selected) eqColors.onAccentPrimary.copy(alpha = 0.8f) else eqColors.textTertiary
+                )
+              }
+            }
+          }
+        }
       }
     }
   }
