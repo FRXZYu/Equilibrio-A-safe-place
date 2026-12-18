@@ -43,7 +43,7 @@ import com.equilibrio.ui.screens.MainHomeScreen
 import com.equilibrio.ui.screens.NameInputScreen
 import com.equilibrio.ui.screens.ProfilePhotoScreen
 import com.equilibrio.ui.screens.QuestionnaireScreen
-import com.equilibrio.ui.screens.ReportScreen
+import com.equilibrio.ui.screens.ReportHubScreen
 import com.equilibrio.ui.screens.TransitionScreen
 import com.equilibrio.ui.theme.MyApplicationTheme
 import com.equilibrio.widget.EquilibrioWidgetUpdater
@@ -238,7 +238,7 @@ fun EquilibrioApp(
           }
         }
 
-        ReportScreen(
+        ReportHubScreen(
           report = state.report,
           selectedDimensionIndex = state.selectedDimensionIndex,
           filter = state.filter,

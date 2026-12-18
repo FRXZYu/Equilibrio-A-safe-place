@@ -557,7 +557,7 @@ class MainViewModel @JvmOverloads constructor(
         returnHomeAfterAuth = false
         openedEmailDirectlyFromHome = false
         _selectedHomeTab.value = HomeTab.DEFAULT.index
-        _uiState.value = AppScreenState.Questionnaire(currentStep = 0, scores = emptyMap())
+        _uiState.value = AppScreenState.Login()
       } finally {
         isSigningOut = false
       }

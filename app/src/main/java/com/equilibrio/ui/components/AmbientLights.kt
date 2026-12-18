@@ -37,6 +37,7 @@ fun AmbientLights(
   palette: List<Color>,
   modifier: Modifier = Modifier,
   constellationSeed: Int = 0,
+  pulse: Int = 0,
   converged: Boolean = false,
   fade: () -> Float = { 1f }
 ) {
@@ -63,6 +64,7 @@ fun AmbientLights(
         index = index,
         palette = palette,
         seed = constellationSeed,
+        pulse = pulse,
         converge = converge,
         drift = drift,
         fade = fade
@@ -76,6 +78,7 @@ private fun LightOrb(
   index: Int,
   palette: List<Color>,
   seed: Int,
+  pulse: Int,
   converge: State<Float>,
   drift: State<Float>,
   fade: () -> Float
@@ -86,9 +89,9 @@ private fun LightOrb(
     label = "light_color_$index"
   )
   val angle = animateFloatAsState(
-    targetValue = index * (2f * PI.toFloat() / LIGHT_COUNT) + seed * 0.85f,
+    targetValue = index * (2f * PI.toFloat() / LIGHT_COUNT) + seed * 0.85f + pulse * 0.35f,
     animationSpec = spring(
-      dampingRatio = Spring.DampingRatioNoBouncy,
+      dampingRatio = Spring.DampingRatioMediumBouncy,
       stiffness = Spring.StiffnessVeryLow
     ),
     label = "light_angle_$index"
@@ -105,12 +108,35 @@ private fun LightOrb(
   Canvas(modifier = Modifier.fillMaxSize()) {
     val phase = drift.value
     val convergence = converge.value
-    val baseAngle = angle.value + sin(phase + index * 1.7f) * 0.05f
+    val t = phase + index * 1.7f
+    val currentAngle = angle.value
+
+    // Cada luz sigue un movimiento distinto: órbita, lazo, péndulo o deriva.
+    val motionX: Float
+    val motionY: Float
+    when (index % 4) {
+      0 -> {
+        motionX = cos(currentAngle + t * 0.25f)
+        motionY = sin(currentAngle + t * 0.25f) * 0.78f
+      }
+      1 -> {
+        motionX = cos(currentAngle) * (0.82f + 0.18f * sin(t))
+        motionY = sin(currentAngle * 2f + t * 0.5f) * 0.55f
+      }
+      2 -> {
+        motionX = sin(currentAngle + t * 0.4f)
+        motionY = cos(currentAngle * 1.3f + t * 0.2f) * 0.8f
+      }
+      else -> {
+        motionX = cos(currentAngle - t * 0.3f)
+        motionY = sin(currentAngle + t * 0.35f)
+      }
+    }
 
     val centerX = size.width * 0.5f
     val centerY = size.height * 0.48f
-    val orbitX = centerX + cos(baseAngle) * size.width * spread.value
-    val orbitY = centerY + sin(baseAngle) * size.height * spread.value
+    val orbitX = centerX + motionX * size.width * spread.value
+    val orbitY = centerY + motionY * size.height * spread.value
 
     val x = centerX + (orbitX - centerX) * (1f - convergence)
     val y = size.height * 0.48f + (orbitY - size.height * 0.48f) * (1f - convergence)

@@ -97,7 +97,7 @@ private enum class ReportDeckTab(val label: String) {
   PATTERNS("Patrones")
 }
 
-private enum class DiagnosticDetailSubTab(val label: String) {
+internal enum class DiagnosticDetailSubTab(val label: String) {
   SUMMARY("Diagnóstico"),
   BLIND_SPOTS("Puntos ciegos"),
   ACTIONS("Mejora")
@@ -1034,7 +1034,7 @@ private fun ReportFilterPill(
 }
 
 @Composable
-private fun InPlaceDiagnosticExplorerCard(
+internal fun InPlaceDiagnosticExplorerCard(
   diagnostic: DimensionDiagnostic,
   positionIndex: Int,
   totalCount: Int,
@@ -1389,7 +1389,7 @@ private fun InPlaceDiagnosticExplorerCard(
 }
 
 @Composable
-private fun InPlacePatternPagerCard(
+internal fun InPlacePatternPagerCard(
   insight: PatternInsight,
   positionIndex: Int,
   totalCount: Int,

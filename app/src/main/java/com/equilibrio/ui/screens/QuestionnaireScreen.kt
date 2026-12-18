@@ -37,7 +37,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.SentimentDissatisfied
+import androidx.compose.material.icons.outlined.SentimentSatisfied
+import androidx.compose.material.icons.outlined.SentimentVeryDissatisfied
+import androidx.compose.material.icons.outlined.SentimentVerySatisfied
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Celebration
@@ -106,17 +114,17 @@ private data class QuestionSpec(
 )
 
 private val recognitionScale = listOf(
-  AnswerOption("Nada", 1),
-  AnswerOption("Poco", 4),
-  AnswerOption("Bastante", 7),
-  AnswerOption("Totalmente", 10)
+  AnswerOption("Nada", 1, Icons.Outlined.SentimentVeryDissatisfied),
+  AnswerOption("Poco", 4, Icons.Outlined.SentimentDissatisfied),
+  AnswerOption("Bastante", 7, Icons.Outlined.SentimentSatisfied),
+  AnswerOption("Totalmente", 10, Icons.Outlined.SentimentVerySatisfied)
 )
 
 private val frequencyScale = listOf(
-  AnswerOption("Nunca", 1),
-  AnswerOption("A veces", 4),
-  AnswerOption("Casi siempre", 7),
-  AnswerOption("Siempre", 10)
+  AnswerOption("Nunca", 1, Icons.Outlined.EventBusy),
+  AnswerOption("A veces", 4, Icons.Outlined.EventRepeat),
+  AnswerOption("Casi siempre", 7, Icons.Outlined.EventAvailable),
+  AnswerOption("Siempre", 10, Icons.Outlined.CheckCircle)
 )
 
 private val questionSpecs: Map<Int, QuestionSpec> = mapOf(
@@ -205,6 +213,7 @@ fun QuestionnaireScreen(
   val animScale = rememberAnimatorDurationScale()
   val supportsNativeBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
   var isFinishing by remember { mutableStateOf(false) }
+  var lightPulse by remember { mutableStateOf(0) }
 
   LaunchedEffect(isFinishing) {
     if (isFinishing) {
@@ -221,6 +230,7 @@ fun QuestionnaireScreen(
 
   fun select(score: Int) {
     if (isFinishing) return
+    lightPulse += 1
     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     onScoreSelected(safeStep, score)
   }
@@ -234,6 +244,7 @@ fun QuestionnaireScreen(
     AmbientLights(
       palette = dimensionPalette(eqColors, safeStep),
       constellationSeed = safeStep,
+      pulse = lightPulse,
       converged = isFinishing,
       modifier = Modifier
         .fillMaxSize()
@@ -267,7 +278,6 @@ fun QuestionnaireScreen(
         .padding(horizontal = 18.dp)
     ) {
       QuestionnaireTopBar(
-        dimensionTitle = dimension.title,
         step = safeStep,
         totalSteps = totalSteps,
         scores = scores,
@@ -352,46 +362,10 @@ fun QuestionnaireScreen(
               .fillMaxSize()
               .verticalScroll(scrollState)
           ) {
-            // Píldora de dimensión
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.Center
-            ) {
-              Surface(
-                shape = RoundedCornerShape(50),
-                color = eqColors.surfaceCard.copy(alpha = 0.45f),
-                border = androidx.compose.foundation.BorderStroke(
-                  0.8.dp,
-                  eqColors.hairlineBorder
-                )
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                ) {
-                  Icon(
-                    imageVector = curDim.icon,
-                    contentDescription = null,
-                    tint = curAccent,
-                    modifier = Modifier.size(16.dp)
-                  )
-                  Spacer(modifier = Modifier.width(7.dp))
-                  Text(
-                    text = "%02d".format(stepIndex + 1) + " · " + curDim.title.uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                      fontWeight = FontWeight.Bold,
-                      letterSpacing = 1.2.sp
-                    ),
-                    color = curAccent
-                  )
-                }
-              }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             if (curSpec.phrase != null) {
-              GlassQuoteCard(
+              QuoteBlock(
                 phrase = curSpec.phrase,
                 helper = curSpec.helper,
                 accent = curAccent,
@@ -444,36 +418,7 @@ fun QuestionnaireScreen(
               )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.Center
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                  .clip(RoundedCornerShape(50))
-                  .background(eqColors.surfaceCard.copy(alpha = 0.40f))
-                  .border(0.8.dp, eqColors.hairlineBorder, RoundedCornerShape(50))
-                  .padding(horizontal = 14.dp, vertical = 8.dp)
-              ) {
-                Icon(
-                  imageVector = Icons.Default.AutoAwesome,
-                  contentDescription = null,
-                  tint = curAccent,
-                  modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                  text = "Tu respuesta mueve el hexágono de arriba",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = eqColors.textSecondary
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
           }
         }
       }
@@ -562,7 +507,7 @@ fun QuestionnaireScreen(
                   )
                   Spacer(modifier = Modifier.width(6.dp))
                   Icon(
-                    imageVector = Icons.Default.AutoAwesome,
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                   )
@@ -600,7 +545,6 @@ fun QuestionnaireScreen(
 
 @Composable
 private fun QuestionnaireTopBar(
-  dimensionTitle: String,
   step: Int,
   totalSteps: Int,
   scores: Map<Int, Int>,
@@ -636,26 +580,19 @@ private fun QuestionnaireTopBar(
       }
     }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    AnimatedContent(
+      targetState = step,
+      transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+      label = "question_counter"
+    ) { current ->
       Text(
-        text = "Equilibrio",
-        style = MaterialTheme.typography.titleLarge.copy(
-          fontFamily = EditorialSerif,
-          fontWeight = FontWeight.Bold
+        text = "Pregunta ${current + 1} de $totalSteps",
+        style = MaterialTheme.typography.labelLarge.copy(
+          fontWeight = FontWeight.SemiBold,
+          letterSpacing = 0.8.sp
         ),
-        color = eqColors.textPrimary
+        color = eqColors.textSecondary
       )
-      AnimatedContent(
-        targetState = step,
-        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
-        label = "question_counter"
-      ) { current ->
-        Text(
-          text = "Pregunta ${current + 1} de $totalSteps · $dimensionTitle",
-          style = MaterialTheme.typography.labelMedium,
-          color = eqColors.textSecondary
-        )
-      }
     }
 
     CompactHexagonProgress(
@@ -674,92 +611,60 @@ private fun QuestionnaireTopBar(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun GlassQuoteCard(
+private fun QuoteBlock(
   title: String,
   phrase: String,
   helper: String,
   accent: Color
 ) {
   val eqColors = MaterialTheme.equilibrioColors
-  Surface(
-    shape = RoundedCornerShape(26.dp),
-    color = eqColors.surfaceCard.copy(alpha = 0.5f),
-    border = androidx.compose.foundation.BorderStroke(0.8.dp, eqColors.hairlineBorder),
-    modifier = Modifier.fillMaxWidth()
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(horizontal = 4.dp),
+    horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    Column(
+    Text(
+      text = title,
+      style = MaterialTheme.typography.labelMedium.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp
+      ),
+      color = eqColors.textSecondary
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Text(
+      text = "“$phrase”",
+      style = MaterialTheme.typography.headlineSmall.copy(
+        fontFamily = EditorialSerif,
+        fontWeight = FontWeight.Medium,
+        fontStyle = FontStyle.Italic,
+        lineHeight = 34.sp
+      ),
+      color = eqColors.textPrimary,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.testTag("question_text")
+    )
+
+    Spacer(modifier = Modifier.height(18.dp))
+
+    Box(
       modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 22.dp, vertical = 22.dp),
-      horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.labelMedium.copy(
-          fontWeight = FontWeight.Bold,
-          letterSpacing = 1.sp
-        ),
-        color = eqColors.textSecondary
-      )
+        .width(72.dp)
+        .height(1.dp)
+        .background(accent.copy(alpha = 0.5f))
+    )
 
-      Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(18.dp))
 
-      Text(
-        text = "“",
-        style = MaterialTheme.typography.displayMedium.copy(
-          fontFamily = EditorialSerif,
-          fontWeight = FontWeight.Bold
-        ),
-        color = accent.copy(alpha = 0.6f)
-      )
-
-      Text(
-        text = phrase,
-        style = MaterialTheme.typography.titleLarge.copy(
-          fontFamily = EditorialSerif,
-          fontWeight = FontWeight.Medium,
-          fontStyle = FontStyle.Italic,
-          lineHeight = 32.sp
-        ),
-        color = eqColors.textPrimary,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.testTag("question_text")
-      )
-
-      Spacer(modifier = Modifier.height(14.dp))
-
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-          modifier = Modifier
-            .width(56.dp)
-            .height(1.dp)
-            .background(eqColors.hairlineBorder)
-        )
-        Icon(
-          imageVector = Icons.Default.AutoAwesome,
-          contentDescription = null,
-          tint = accent,
-          modifier = Modifier
-            .padding(horizontal = 8.dp)
-            .size(14.dp)
-        )
-        Box(
-          modifier = Modifier
-            .width(56.dp)
-            .height(1.dp)
-            .background(eqColors.hairlineBorder)
-        )
-      }
-
-      Spacer(modifier = Modifier.height(14.dp))
-
-      Text(
-        text = helper,
-        style = MaterialTheme.typography.bodyMedium,
-        color = eqColors.textSecondary,
-        textAlign = TextAlign.Center
-      )
-    }
+    Text(
+      text = helper,
+      style = MaterialTheme.typography.bodyMedium,
+      color = eqColors.textSecondary,
+      textAlign = TextAlign.Center
+    )
   }
 }
 
@@ -838,18 +743,27 @@ private fun RecognitionOptions(
           verticalAlignment = Alignment.CenterVertically
         ) {
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(options.size) { dotIndex ->
-              Box(
-                modifier = Modifier
-                  .size(if (dotIndex <= index) 7.dp else 6.dp)
-                  .clip(CircleShape)
-                  .background(
-                    if (dotIndex <= index) accent else eqColors.border
-                  )
-              )
-            }
+            val iconScale by animateFloatAsState(
+              targetValue = if (selected) 1.14f else 1f,
+              animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+              ),
+              label = "option_icon_scale_${option.score}"
+            )
+            Icon(
+              imageVector = option.icon ?: Icons.Outlined.RadioButtonUnchecked,
+              contentDescription = null,
+              tint = if (selected) accent else eqColors.textSecondary,
+              modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                  scaleX = iconScale
+                  scaleY = iconScale
+                }
+            )
           }
-          Spacer(modifier = Modifier.width(14.dp))
+          Spacer(modifier = Modifier.width(12.dp))
           Text(
             text = option.label,
             style = MaterialTheme.typography.titleMedium.copy(
@@ -901,11 +815,11 @@ private fun FrequencyOptions(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.Center
         ) {
-          Box(
-            modifier = Modifier
-              .size(6.dp)
-              .clip(CircleShape)
-              .background(if (selected) eqColors.onAccentPrimary else accent)
+          Icon(
+            imageVector = option.icon ?: Icons.Outlined.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected) eqColors.onAccentPrimary else accent,
+            modifier = Modifier.size(18.dp)
           )
           Spacer(modifier = Modifier.height(6.dp))
           Text(
