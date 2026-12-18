@@ -373,7 +373,7 @@ fun LoginScreen(
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                   containerColor = eqColors.loginInk,
-                  contentColor = eqColors.loginOnInk
+                  contentColor = eqColors.canvasBackground
                 ),
                 elevation = ButtonDefaults.buttonElevation(
                   defaultElevation = 0.dp,
@@ -390,7 +390,7 @@ fun LoginScreen(
                 Icon(
                   imageVector = Icons.Default.AutoAwesome,
                   contentDescription = null,
-                  tint = eqColors.loginOnInk,
+                  tint = eqColors.canvasBackground,
                   modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -400,7 +400,7 @@ fun LoginScreen(
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.1.sp
                   ),
-                  color = eqColors.loginOnInk
+                  color = eqColors.canvasBackground
                 )
               }
 

@@ -733,7 +733,7 @@ fun MissionsSection(
             }
         ) {
           Text(
-            text = "Explorar misiones",
+            text = "Explorar",
             style = MaterialTheme.typography.displayLarge,
             color = eqColors.textPrimary,
             maxLines = 1,

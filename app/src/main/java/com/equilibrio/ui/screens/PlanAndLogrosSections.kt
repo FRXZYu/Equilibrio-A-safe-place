@@ -402,7 +402,7 @@ fun PlanSection(
                 border = BorderStroke(0.8.dp, eqColors.hairlineBorder)
               ) {
                 Text(
-                  text = "$totalActionsLast14Days acciones · 14d",
+                  text = "$totalActionsLast14Days acciones",
                   style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"

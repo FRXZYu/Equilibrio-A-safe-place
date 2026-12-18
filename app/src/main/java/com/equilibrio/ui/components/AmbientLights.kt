@@ -116,7 +116,7 @@ private fun LightOrb(
     val y = size.height * 0.48f + (orbitY - size.height * 0.48f) * (1f - convergence)
     val radius = size.minDimension * 0.22f * (1f + convergence * 1.8f)
 
-    val alpha = (0.30f * fade()).coerceIn(0f, 1f)
+    val alpha = (0.34f * fade()).coerceIn(0f, 1f)
     if (alpha <= 0.001f) return@Canvas
 
     val lightColor = color.value

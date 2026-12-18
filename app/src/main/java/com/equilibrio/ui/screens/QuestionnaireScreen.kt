@@ -890,6 +890,7 @@ private fun FrequencyOptions(
 
         Column(
           modifier = Modifier
+            .fillMaxWidth()
             .height(84.dp)
             .clip(shape)
             .background(background)
