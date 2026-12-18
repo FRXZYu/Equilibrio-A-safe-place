@@ -3,6 +3,9 @@ package com.equilibrio.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -48,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -60,12 +64,14 @@ import androidx.compose.ui.unit.sp
 import com.equilibrio.model.AssessmentReport
 import com.equilibrio.model.DimensionDiagnostic
 import com.equilibrio.model.ReportFilter
+import com.equilibrio.ui.components.AmbientLights
 import com.equilibrio.ui.components.ExpandedHexagonRadarChart
 import com.equilibrio.ui.components.bouncyClick
 import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
 import com.equilibrio.ui.theme.EditorialSerif
 import com.equilibrio.ui.theme.equilibrioColors
+import kotlinx.coroutines.delay
 
 /**
  * Hub del informe: una sola pantalla con el hexágono como protagonista,
@@ -78,14 +84,34 @@ fun ReportHubScreen(
   filter: ReportFilter,
   onDimensionSelect: (Int) -> Unit,
   onFilterChange: (ReportFilter) -> Unit,
-  onRetake: () -> Unit,
   onContinue: () -> Unit,
   isProfileCompleted: Boolean = false,
+  playReveal: Boolean = false,
   modifier: Modifier = Modifier
 ) {
   val eqColors = MaterialTheme.equilibrioColors
   val haptic = LocalHapticFeedback.current
   val scrollState = rememberScrollState()
+
+  var revealStarted by remember { mutableStateOf(!playReveal) }
+  var frontPulse by remember { mutableStateOf(0) }
+  LaunchedEffect(playReveal) {
+    if (playReveal) {
+      delay(700)
+      revealStarted = true
+    }
+  }
+  LaunchedEffect(playReveal, revealStarted) {
+    while (playReveal && !revealStarted) {
+      delay(380)
+      frontPulse += 1
+    }
+  }
+  val reveal by animateFloatAsState(
+    targetValue = if (revealStarted) 1f else 0f,
+    animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow),
+    label = "report_reveal"
+  )
 
   var areaPagerIndex by remember { mutableIntStateOf(0) }
   var areaSlideDirection by remember { mutableIntStateOf(1) }
@@ -146,13 +172,24 @@ fun ReportHubScreen(
       .fillMaxSize()
       .background(eqColors.canvasBackground)
   ) {
+    AmbientLights(
+      palette = (0..5).map { eqColors.dimensionColor((activeDimensionIndex + it) % 6) },
+      constellationSeed = activeDimensionIndex,
+      converged = !revealStarted,
+      modifier = Modifier.fillMaxSize()
+    )
+
     Column(
       modifier = Modifier
         .fillMaxSize()
         .statusBarsPadding()
         .verticalScroll(scrollState)
         .padding(horizontal = 20.dp)
-        .padding(bottom = 112.dp),
+        .padding(bottom = 112.dp)
+        .graphicsLayer {
+          alpha = reveal
+          translationY = (1f - reveal) * 48.dp.toPx()
+        },
       horizontalAlignment = Alignment.CenterHorizontally
     ) {
       Column(
@@ -163,7 +200,6 @@ fun ReportHubScreen(
       ) {
         ReportHubHeader(
           report = report,
-          onRetake = onRetake,
           onContinue = onContinue
         )
 
@@ -270,6 +306,7 @@ fun ReportHubScreen(
       modifier = Modifier
         .align(Alignment.BottomCenter)
         .fillMaxWidth()
+        .graphicsLayer { alpha = reveal }
         .background(
           Brush.verticalGradient(
             listOf(
@@ -316,17 +353,68 @@ fun ReportHubScreen(
         )
       }
     }
+
+    // Revelado: el hexágono central se asienta en el hub con rebote.
+    if (playReveal && reveal < 0.999f) {
+      Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+              alpha = (1f - reveal).coerceIn(0f, 1f)
+              translationY = -reveal * 160.dp.toPx()
+              val s = 1f - reveal * 0.18f
+              scaleX = s
+              scaleY = s
+            },
+          contentAlignment = Alignment.Center
+        ) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ExpandedHexagonRadarChart(
+              scores = report.scores,
+              previousScores = null,
+              selectedDimensionIndex = null,
+              onDimensionSelect = {},
+              modifier = Modifier.fillMaxWidth(0.82f)
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(
+              text = "Preparando tu hexágono",
+              style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = EditorialSerif,
+                fontWeight = FontWeight.Bold
+              ),
+              color = eqColors.textPrimary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = "Armando tus misiones de hoy...",
+              style = MaterialTheme.typography.bodyMedium,
+              color = eqColors.textSecondary
+            )
+          }
+        }
+
+        // Luces por delante: velan el hexágono moviéndose y se apagan antes que él.
+        AmbientLights(
+          palette = (0..5).map { eqColors.dimensionColor((activeDimensionIndex + it) % 6) },
+          constellationSeed = activeDimensionIndex,
+          pulse = frontPulse,
+          converged = true,
+          fade = { (1f - reveal * 1.2f).coerceIn(0f, 1f) },
+          modifier = Modifier.fillMaxSize()
+        )
+      }
+    }
   }
 }
 
 @Composable
 private fun ReportHubHeader(
   report: AssessmentReport,
-  onRetake: () -> Unit,
   onContinue: () -> Unit
 ) {
   val eqColors = MaterialTheme.equilibrioColors
-  val continueInteraction = rememberBounceInteractionSource()
 
   Row(
     modifier = Modifier
@@ -349,52 +437,6 @@ private fun ReportHubHeader(
         color = eqColors.textSecondary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
-      )
-    }
-
-    Surface(
-      onClick = onRetake,
-      shape = CircleShape,
-      color = eqColors.surfaceVariant,
-      modifier = Modifier
-        .size(40.dp)
-        .testTag("btn_retake_report")
-    ) {
-      Box(contentAlignment = Alignment.Center) {
-        Icon(
-          imageVector = Icons.Outlined.Refresh,
-          contentDescription = "Repetir evaluación",
-          tint = eqColors.textPrimary,
-          modifier = Modifier.size(18.dp)
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.width(8.dp))
-
-    Button(
-      onClick = onContinue,
-      interactionSource = continueInteraction,
-      shape = CircleShape,
-      colors = ButtonDefaults.buttonColors(
-        containerColor = eqColors.accentPrimary,
-        contentColor = eqColors.onAccentPrimary
-      ),
-      elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-      modifier = Modifier
-        .height(40.dp)
-        .bouncyScale(continueInteraction, scaleDown = 0.94f)
-        .testTag("btn_report_header_continue")
-    ) {
-      Text(
-        text = "Hoy",
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-      )
-      Spacer(modifier = Modifier.width(4.dp))
-      Icon(
-        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-        contentDescription = null,
-        modifier = Modifier.size(15.dp)
       )
     }
   }
@@ -428,7 +470,7 @@ private fun HexagonHero(
     )
     ExpandedHexagonRadarChart(
       scores = report.scores,
-      previousScores = report.previousScores,
+      previousScores = null,
       selectedDimensionIndex = activeDimensionIndex,
       onDimensionSelect = onDimensionSelect,
       modifier = Modifier

@@ -105,7 +105,8 @@ sealed interface AppScreenState {
     val report: AssessmentReport,
     val selectedDimensionIndex: Int? = null,
     val filter: ReportFilter = ReportFilter.ALL,
-    val isProfileCompleted: Boolean = false
+    val isProfileCompleted: Boolean = false,
+    val playReveal: Boolean = false
   ) : AppScreenState
 
   data class Loading(
@@ -655,7 +656,8 @@ class MainViewModel @JvmOverloads constructor(
     _uiState.value = AppScreenState.Report(
       report = report,
       selectedDimensionIndex = report.lowestDimension.index,
-      isProfileCompleted = repository.isProfileCompleted()
+      isProfileCompleted = repository.isProfileCompleted(),
+      playReveal = true
     )
   }
 

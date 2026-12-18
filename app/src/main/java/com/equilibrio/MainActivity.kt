@@ -233,8 +233,6 @@ fun EquilibrioApp(
         BackHandler {
           if (state.isProfileCompleted) {
             viewModel.backToHomeFromReport()
-          } else {
-            viewModel.retakeAssessment()
           }
         }
 
@@ -242,14 +240,12 @@ fun EquilibrioApp(
           report = state.report,
           selectedDimensionIndex = state.selectedDimensionIndex,
           filter = state.filter,
+          playReveal = state.playReveal,
           onDimensionSelect = { dimIndex ->
             viewModel.selectDimensionInReport(dimIndex)
           },
           onFilterChange = { filter ->
             viewModel.setReportFilter(filter)
-          },
-          onRetake = {
-            viewModel.retakeAssessment()
           },
           onContinue = {
             viewModel.continueFromReport()

@@ -9,6 +9,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -288,41 +290,7 @@ fun QuestionnaireScreen(
         }
       )
 
-      Spacer(modifier = Modifier.height(12.dp))
-
-      // Progreso segmentado con el color de cada dimensión
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-      ) {
-        repeat(totalSteps) { idx ->
-          val reached = idx <= safeStep
-          val fraction by animateFloatAsState(
-            targetValue = if (reached) 1f else 0f,
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-            label = "progress_segment_$idx"
-          )
-          Box(
-            modifier = Modifier
-              .weight(1f)
-              .height(5.dp)
-              .clip(CircleShape)
-              .background(eqColors.surfaceVariant.copy(alpha = 0.6f))
-              .bouncyClick(scaleDown = 0.9f) { onJumpToStep(idx) }
-              .testTag("progress_segment_$idx")
-          ) {
-            Box(
-              modifier = Modifier
-                .fillMaxWidth(fraction)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(eqColors.dimensionColor(idx))
-            )
-          }
-        }
-      }
-
-      Spacer(modifier = Modifier.height(16.dp))
+      Spacer(modifier = Modifier.height(8.dp))
 
       // Contenido de la pregunta: una sola pantalla, transición con caída y rebote.
       Box(modifier = Modifier.weight(1f)) {
@@ -367,7 +335,6 @@ fun QuestionnaireScreen(
             if (curSpec.phrase != null) {
               QuoteBlock(
                 phrase = curSpec.phrase,
-                helper = curSpec.helper,
                 accent = curAccent,
                 title = curSpec.prompt
               )
@@ -384,11 +351,6 @@ fun QuestionnaireScreen(
                   modifier = Modifier.testTag("question_text")
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                  text = curSpec.helper,
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = eqColors.textSecondary
-                )
               }
             }
 
@@ -562,37 +524,21 @@ private fun QuestionnaireTopBar(
       Surface(
         onClick = onBack,
         shape = CircleShape,
-        color = eqColors.surfaceCard.copy(alpha = 0.55f),
-        border = androidx.compose.foundation.BorderStroke(0.8.dp, eqColors.hairlineBorder),
+        color = Color.Transparent,
         modifier = Modifier
           .align(Alignment.CenterStart)
-          .size(44.dp)
+          .size(38.dp)
           .testTag("btn_questionnaire_back")
       ) {
         Box(contentAlignment = Alignment.Center) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = "Atrás",
-            tint = eqColors.textPrimary,
+            tint = eqColors.textTertiary,
             modifier = Modifier.size(20.dp)
           )
         }
       }
-    }
-
-    AnimatedContent(
-      targetState = step,
-      transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
-      label = "question_counter"
-    ) { current ->
-      Text(
-        text = "Pregunta ${current + 1} de $totalSteps",
-        style = MaterialTheme.typography.labelLarge.copy(
-          fontWeight = FontWeight.SemiBold,
-          letterSpacing = 0.8.sp
-        ),
-        color = eqColors.textSecondary
-      )
     }
 
     CompactHexagonProgress(
@@ -614,7 +560,6 @@ private fun QuestionnaireTopBar(
 private fun QuoteBlock(
   title: String,
   phrase: String,
-  helper: String,
   accent: Color
 ) {
   val eqColors = MaterialTheme.equilibrioColors
@@ -655,15 +600,6 @@ private fun QuoteBlock(
         .width(72.dp)
         .height(1.dp)
         .background(accent.copy(alpha = 0.5f))
-    )
-
-    Spacer(modifier = Modifier.height(18.dp))
-
-    Text(
-      text = helper,
-      style = MaterialTheme.typography.bodyMedium,
-      color = eqColors.textSecondary,
-      textAlign = TextAlign.Center
     )
   }
 }
@@ -738,7 +674,7 @@ private fun RecognitionOptions(
             .background(background)
             .border(1.dp, borderColor, shape)
             .bouncyClick(scaleDown = 0.98f) { if (enabled) onSelect(option.score) }
-            .padding(horizontal = 16.dp, vertical = 15.dp)
+            .padding(horizontal = 16.dp, vertical = 19.dp)
             .testTag("answer_option_${option.score}"),
           verticalAlignment = Alignment.CenterVertically
         ) {
@@ -756,7 +692,7 @@ private fun RecognitionOptions(
               contentDescription = null,
               tint = if (selected) accent else eqColors.textSecondary,
               modifier = Modifier
-                .size(22.dp)
+                .size(26.dp)
                 .graphicsLayer {
                   scaleX = iconScale
                   scaleY = iconScale
@@ -766,7 +702,7 @@ private fun RecognitionOptions(
           Spacer(modifier = Modifier.width(12.dp))
           Text(
             text = option.label,
-            style = MaterialTheme.typography.titleMedium.copy(
+            style = MaterialTheme.typography.titleLarge.copy(
               fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             ),
             color = if (selected) accent else eqColors.textPrimary,
@@ -788,50 +724,53 @@ private fun FrequencyOptions(
   onSelect: (Int) -> Unit
 ) {
   val eqColors = MaterialTheme.equilibrioColors
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
-  ) {
-    options.forEachIndexed { index, option ->
-      StaggeredAnswer(index, modifier = Modifier.weight(1f)) {
-        val selected = option.score == selectedScore
-        val shape = RoundedCornerShape(18.dp)
-        val background by animateColorAsState(
-          targetValue = if (selected) accent else eqColors.surfaceCard.copy(alpha = 0.5f),
-          animationSpec = tween(220),
-          label = "frequency_bg_${option.score}"
-        )
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    options.chunked(2).forEachIndexed { rowIndex, rowOptions ->
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+      ) {
+        rowOptions.forEachIndexed { colIndex, option ->
+          StaggeredAnswer(rowIndex * 2 + colIndex, modifier = Modifier.weight(1f)) {
+            val selected = option.score == selectedScore
+            val shape = RoundedCornerShape(20.dp)
+            val background by animateColorAsState(
+              targetValue = if (selected) accent else eqColors.surfaceCard.copy(alpha = 0.5f),
+              animationSpec = tween(220),
+              label = "frequency_bg_${option.score}"
+            )
 
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(84.dp)
-            .clip(shape)
-            .background(background)
-            .border(1.dp, if (selected) accent else eqColors.hairlineBorder, shape)
-            .bouncyClick(scaleDown = 0.96f) { if (enabled) onSelect(option.score) }
-            .padding(horizontal = 4.dp, vertical = 10.dp)
-            .testTag("answer_option_${option.score}"),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.Center
-        ) {
-          Icon(
-            imageVector = option.icon ?: Icons.Outlined.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected) eqColors.onAccentPrimary else accent,
-            modifier = Modifier.size(18.dp)
-          )
-          Spacer(modifier = Modifier.height(6.dp))
-          Text(
-            text = option.label,
-            style = MaterialTheme.typography.labelMedium.copy(
-              fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-              textAlign = TextAlign.Center,
-              lineHeight = 15.sp
-            ),
-            color = if (selected) eqColors.onAccentPrimary else eqColors.textPrimary,
-            maxLines = 2
-          )
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp)
+                .clip(shape)
+                .background(background)
+                .border(1.dp, if (selected) accent else eqColors.hairlineBorder, shape)
+                .bouncyClick(scaleDown = 0.96f) { if (enabled) onSelect(option.score) }
+                .padding(horizontal = 8.dp, vertical = 12.dp)
+                .testTag("answer_option_${option.score}"),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center
+            ) {
+              Icon(
+                imageVector = option.icon ?: Icons.Outlined.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) eqColors.onAccentPrimary else accent,
+                modifier = Modifier.size(26.dp)
+              )
+              Spacer(modifier = Modifier.height(8.dp))
+              Text(
+                text = option.label,
+                style = MaterialTheme.typography.titleMedium.copy(
+                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                  textAlign = TextAlign.Center
+                ),
+                color = if (selected) eqColors.onAccentPrimary else eqColors.textPrimary,
+                maxLines = 2
+              )
+            }
+          }
         }
       }
     }
@@ -896,12 +835,12 @@ private fun ScenarioCard(
 
   Box(
     modifier = modifier
-      .heightIn(min = 128.dp)
+      .heightIn(min = 150.dp)
       .clip(shape)
       .background(background)
       .border(1.dp, borderColor, shape)
       .bouncyClick(scaleDown = 0.97f) { if (enabled) onSelect(option.score) }
-      .padding(14.dp)
+      .padding(16.dp)
       .testTag("answer_option_${option.score}")
   ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -910,15 +849,15 @@ private fun ScenarioCard(
           imageVector = option.icon,
           contentDescription = null,
           tint = if (selected) accent else eqColors.textSecondary,
-          modifier = Modifier.size(30.dp)
+          modifier = Modifier.size(36.dp)
         )
         Spacer(modifier = Modifier.height(12.dp))
       }
       Text(
         text = option.label,
-        style = MaterialTheme.typography.bodyMedium.copy(
+        style = MaterialTheme.typography.titleMedium.copy(
           fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-          lineHeight = 19.sp
+          lineHeight = 21.sp
         ),
         color = if (selected) accent else eqColors.textPrimary
       )

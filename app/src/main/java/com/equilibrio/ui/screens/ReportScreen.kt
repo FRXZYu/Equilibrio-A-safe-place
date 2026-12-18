@@ -1294,13 +1294,6 @@ internal fun InPlaceDiagnosticExplorerCard(
                   )
                 }
               }
-
-              Text(
-                text = "Impacto diario: ${diag.currentImpact}",
-                style = MaterialTheme.typography.bodySmall,
-                color = eqColors.textSecondary,
-                lineHeight = 18.sp
-              )
             }
           }
 
@@ -1511,41 +1504,11 @@ internal fun InPlacePatternPagerCard(
             color = eqColors.textPrimary
           )
           Text(
-            text = item.subtitle,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (item.isAlert) eqColors.alertSubtitle else eqColors.textSecondary
-          )
-          Text(
             text = item.description,
             style = MaterialTheme.typography.bodySmall,
             color = eqColors.textPrimary,
             lineHeight = 19.sp
           )
-          Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(if (item.isAlert) eqColors.surfaceCard else eqColors.surfaceVariant)
-              .padding(12.dp)
-          ) {
-            Row(verticalAlignment = Alignment.Top) {
-              Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = null,
-                tint = if (item.isAlert) eqColors.alertText else eqColors.accentPrimary,
-                modifier = Modifier
-                  .size(16.dp)
-                  .padding(top = 2.dp)
-              )
-              Spacer(modifier = Modifier.width(8.dp))
-              Text(
-                text = item.recommendation,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = eqColors.textPrimary,
-                lineHeight = 18.sp
-              )
-            }
-          }
         }
       }
     }
