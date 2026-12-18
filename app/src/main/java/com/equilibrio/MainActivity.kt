@@ -9,8 +9,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -148,10 +152,11 @@ fun EquilibrioApp(
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
 
-  Crossfade(
+  AnimatedContent(
     targetState = uiState,
-    animationSpec = tween(350),
-    label = "screen_crossfade"
+    transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
+    label = "screen_crossfade",
+    contentKey = { it::class }
   ) { state ->
     when (state) {
       is AppScreenState.Login -> {
