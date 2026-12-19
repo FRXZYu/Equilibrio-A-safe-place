@@ -184,6 +184,7 @@ enum class SettingsSection(
 enum class SettingsSheet {
   APPEARANCE,
   UPDATES,
+  MESSAGES,
   ABOUT
 }
 
@@ -417,6 +418,10 @@ fun SettingsScreen(
 
           SettingsSheet.UPDATES -> {
             UpdatesBottomSheetContent()
+          }
+
+          SettingsSheet.MESSAGES -> {
+            MessagesEditorSheetContent()
           }
 
           SettingsSheet.ABOUT -> {

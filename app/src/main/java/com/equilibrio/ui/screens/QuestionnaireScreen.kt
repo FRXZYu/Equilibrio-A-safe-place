@@ -280,9 +280,6 @@ fun QuestionnaireScreen(
         .padding(horizontal = 18.dp)
     ) {
       QuestionnaireTopBar(
-        step = safeStep,
-        totalSteps = totalSteps,
-        scores = scores,
         canGoBack = safeStep > 0,
         onBack = {
           haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -322,13 +319,10 @@ fun QuestionnaireScreen(
           val curSpec = questionSpecs[stepIndex] ?: questionSpecs.getValue(0)
           val curSelected = scores[stepIndex]
           val curAccent = eqColors.dimensionColor(stepIndex)
-          val curDim = dimensions.getOrElse(stepIndex.coerceIn(0, dimensions.lastIndex)) { dimensions.first() }
-          val scrollState = rememberScrollState()
 
           Column(
             modifier = Modifier
               .fillMaxSize()
-              .verticalScroll(scrollState)
           ) {
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -356,31 +350,33 @@ fun QuestionnaireScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            when (curSpec.style) {
-              AnswerStyle.RECOGNITION -> RecognitionOptions(
-                options = curSpec.options,
-                selectedScore = curSelected,
-                accent = curAccent,
-                enabled = !isFinishing,
-                onSelect = ::select
-              )
-              AnswerStyle.FREQUENCY -> FrequencyOptions(
-                options = curSpec.options,
-                selectedScore = curSelected,
-                accent = curAccent,
-                enabled = !isFinishing,
-                onSelect = ::select
-              )
-              AnswerStyle.SCENARIO -> ScenarioOptions(
-                options = curSpec.options,
-                selectedScore = curSelected,
-                accent = curAccent,
-                enabled = !isFinishing,
-                onSelect = ::select
-              )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+              when (curSpec.style) {
+                AnswerStyle.RECOGNITION -> RecognitionOptions(
+                  options = curSpec.options,
+                  selectedScore = curSelected,
+                  accent = curAccent,
+                  enabled = !isFinishing,
+                  onSelect = ::select
+                )
+                AnswerStyle.FREQUENCY -> FrequencyOptions(
+                  options = curSpec.options,
+                  selectedScore = curSelected,
+                  accent = curAccent,
+                  enabled = !isFinishing,
+                  onSelect = ::select
+                )
+                AnswerStyle.SCENARIO -> ScenarioOptions(
+                  options = curSpec.options,
+                  selectedScore = curSelected,
+                  accent = curAccent,
+                  enabled = !isFinishing,
+                  onSelect = ::select
+                )
+              }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(12.dp))
           }
         }
       }
@@ -507,9 +503,6 @@ fun QuestionnaireScreen(
 
 @Composable
 private fun QuestionnaireTopBar(
-  step: Int,
-  totalSteps: Int,
-  scores: Map<Int, Int>,
   canGoBack: Boolean,
   onBack: () -> Unit
 ) {
@@ -517,7 +510,7 @@ private fun QuestionnaireTopBar(
   Box(
     modifier = Modifier
       .fillMaxWidth()
-      .height(72.dp),
+      .height(44.dp),
     contentAlignment = Alignment.Center
   ) {
     if (canGoBack) {
@@ -540,15 +533,6 @@ private fun QuestionnaireTopBar(
         }
       }
     }
-
-    CompactHexagonProgress(
-      scores = scores,
-      currentQuestionIndex = step,
-      sizeDp = 64.dp,
-      modifier = Modifier
-        .align(Alignment.CenterEnd)
-        .testTag("compact_hexagon_preview")
-    )
   }
 }
 
@@ -651,9 +635,12 @@ private fun RecognitionOptions(
   onSelect: (Int) -> Unit
 ) {
   val eqColors = MaterialTheme.equilibrioColors
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  Column(
+    modifier = Modifier.fillMaxSize(),
+    verticalArrangement = Arrangement.spacedBy(10.dp)
+  ) {
     options.forEachIndexed { index, option ->
-      StaggeredAnswer(index) {
+      StaggeredAnswer(index, modifier = Modifier.weight(1f).fillMaxWidth()) {
         val selected = option.score == selectedScore
         val shape = RoundedCornerShape(16.dp)
         val background by animateColorAsState(
@@ -669,7 +656,7 @@ private fun RecognitionOptions(
 
         Row(
           modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .clip(shape)
             .background(background)
             .border(1.dp, borderColor, shape)
@@ -724,14 +711,19 @@ private fun FrequencyOptions(
   onSelect: (Int) -> Unit
 ) {
   val eqColors = MaterialTheme.equilibrioColors
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  Column(
+    modifier = Modifier.fillMaxSize(),
+    verticalArrangement = Arrangement.spacedBy(10.dp)
+  ) {
     options.chunked(2).forEachIndexed { rowIndex, rowOptions ->
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
         rowOptions.forEachIndexed { colIndex, option ->
-          StaggeredAnswer(rowIndex * 2 + colIndex, modifier = Modifier.weight(1f)) {
+          StaggeredAnswer(rowIndex * 2 + colIndex, modifier = Modifier.weight(1f).fillMaxHeight()) {
             val selected = option.score == selectedScore
             val shape = RoundedCornerShape(20.dp)
             val background by animateColorAsState(
@@ -742,8 +734,7 @@ private fun FrequencyOptions(
 
             Column(
               modifier = Modifier
-                .fillMaxWidth()
-                .height(112.dp)
+                .fillMaxSize()
                 .clip(shape)
                 .background(background)
                 .border(1.dp, if (selected) accent else eqColors.hairlineBorder, shape)
@@ -785,21 +776,26 @@ private fun ScenarioOptions(
   enabled: Boolean,
   onSelect: (Int) -> Unit
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  Column(
+    modifier = Modifier.fillMaxSize(),
+    verticalArrangement = Arrangement.spacedBy(10.dp)
+  ) {
     options.chunked(2).forEachIndexed { rowIndex, rowOptions ->
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
         rowOptions.forEachIndexed { colIndex, option ->
-          StaggeredAnswer(rowIndex * 2 + colIndex, modifier = Modifier.weight(1f)) {
+          StaggeredAnswer(rowIndex * 2 + colIndex, modifier = Modifier.weight(1f).fillMaxHeight()) {
             ScenarioCard(
               option = option,
               selected = option.score == selectedScore,
               accent = accent,
               enabled = enabled,
               onSelect = onSelect,
-              modifier = Modifier.fillMaxWidth()
+              modifier = Modifier.fillMaxSize()
             )
           }
         }

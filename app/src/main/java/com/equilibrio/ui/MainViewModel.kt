@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.equilibrio.analysis.LifeAnalysisEngine
 import com.equilibrio.data.AppPreferences
+import com.equilibrio.data.AssessmentLock
 import com.equilibrio.data.AssessmentRepository
 import com.equilibrio.data.CloudSyncGateway
 import com.equilibrio.data.CloudSyncHelper
@@ -271,6 +272,14 @@ class MainViewModel @JvmOverloads constructor(
    * El progreso se guarda local y la cuenta se puede vincular luego desde Ajustes.
    */
   fun onContinueWithoutAccount() {
+    val existingScores = runCatching { repository.loadCurrentScores() }.getOrNull()
+    if (existingScores == null && AssessmentLock.isLocked(getApplication())) {
+      _uiState.value = AppScreenState.Login(
+        errorMessage = "Ya completaste tu equilibrio en este dispositivo. Inicia sesión para recuperarlo."
+      )
+      return
+    }
+
     runCatching {
       repository.markSignedIn()
       val existing = repository.loadProfile()
@@ -642,6 +651,7 @@ class MainViewModel @JvmOverloads constructor(
       (scores[idx] ?: 7).coerceIn(1, 10)
     }
     runCatching { repository.saveScores(sanitized) }
+    AssessmentLock.lock(getApplication())
     syncUserDataToCloud()
     val previousScores = runCatching { repository.loadPreviousScores() }.getOrNull()
     _uiState.value = AppScreenState.TransitioningToReport(

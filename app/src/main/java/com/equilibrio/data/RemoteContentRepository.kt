@@ -143,4 +143,79 @@ object RemoteContentRepository {
       (opt(index) as? String)?.trim()?.takeIf { it.isNotEmpty() }
     }
   }
+
+  private fun userContentRef(context: Context, collection: String): com.google.firebase.firestore.CollectionReference? {
+    val appContext = context.applicationContext
+    if (runCatching { FirebaseApp.getApps(appContext).isEmpty() }.getOrDefault(true)) return null
+    val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return null
+    val db = runCatching {
+      FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+    }.getOrNull() ?: return null
+    return db.collection("users").document(uid).collection(collection)
+  }
+
+  /** Publica el mensaje del día y lo deja en caché para mostrarlo al instante. */
+  suspend fun publishDailyMessage(
+    context: Context,
+    dateKey: String,
+    title: String,
+    body: String
+  ): Result<Unit> = runCatching {
+    require(dateKey.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha inválida: usa yyyy-MM-dd" }
+    require(title.isNotBlank() || body.isNotBlank()) { "Escribe un mensaje" }
+    val ref = userContentRef(context, "contentMessages") ?: error("Inicia sesión para publicar")
+
+    ref.document(dateKey).set(
+      mapOf(
+        "title" to title.trim().take(120),
+        "body" to body.trim().take(600),
+        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+      )
+    ).await()
+
+    val payload = JSONObject()
+      .put("title", title.trim())
+      .put("body", body.trim())
+    prefs(context).edit().putString(KEY_MESSAGE_PREFIX + dateKey, payload.toString()).apply()
+  }
+
+  /** Publica el reto de la semana actual y lo deja en caché. */
+  suspend fun publishWeeklyChallenge(
+    context: Context,
+    dimensionIndex: Int,
+    title: String,
+    summary: String,
+    description: String,
+    steps: List<String>,
+    benefit: String,
+    durationMinutes: Int
+  ): Result<Unit> = runCatching {
+    require(title.isNotBlank()) { "El reto necesita un título" }
+    val ref = userContentRef(context, "contentWeekly") ?: error("Inicia sesión para publicar")
+    val seedKey = com.equilibrio.domain.WeeklyChallengeProvider.currentIsoWeekSeed().seedKey
+    val cleanSteps = steps.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+
+    ref.document(seedKey).set(
+      mapOf(
+        "dimensionIndex" to dimensionIndex.coerceIn(0, 5),
+        "title" to title.trim().take(120),
+        "summary" to summary.trim().take(160),
+        "description" to description.trim().take(600),
+        "steps" to cleanSteps,
+        "benefit" to benefit.trim().take(300),
+        "durationMinutes" to durationMinutes.coerceIn(1, 120),
+        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+      )
+    ).await()
+
+    val payload = JSONObject()
+      .put("dimensionIndex", dimensionIndex.coerceIn(0, 5))
+      .put("title", title.trim())
+      .put("summary", summary.trim())
+      .put("description", description.trim())
+      .put("steps", JSONArray(cleanSteps))
+      .put("benefit", benefit.trim())
+      .put("durationMinutes", durationMinutes.coerceIn(1, 120))
+    prefs(context).edit().putString(KEY_WEEKLY_PREFIX + seedKey, payload.toString()).apply()
+  }
 }

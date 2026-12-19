@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -521,6 +522,14 @@ internal fun ProfileHubPanel(
             subtitle = "Versión v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             onClick = { onOpenSheet(SettingsSheet.UPDATES) },
             testTag = "settings_section_updates"
+          )
+          HorizontalDivider(thickness = 0.8.dp, color = eqColors.hairlineBorder)
+          ProfileOptionRow(
+            icon = Icons.Outlined.ChatBubbleOutline,
+            title = "Mensajes",
+            subtitle = "Escribe el mensaje del día y el reto semanal",
+            onClick = { onOpenSheet(SettingsSheet.MESSAGES) },
+            testTag = "settings_section_messages"
           )
           HorizontalDivider(thickness = 0.8.dp, color = eqColors.hairlineBorder)
           ProfileOptionRow(
