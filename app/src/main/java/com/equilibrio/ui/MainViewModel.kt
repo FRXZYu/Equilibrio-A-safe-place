@@ -711,6 +711,17 @@ class MainViewModel @JvmOverloads constructor(
     _selectedHomeTab.value = tabIndex.coerceIn(0, 3)
   }
 
+  private val _pendingMissionId = MutableStateFlow<String?>(null)
+  val pendingMissionId: StateFlow<String?> = _pendingMissionId.asStateFlow()
+
+  fun requestOpenMission(missionId: String) {
+    _pendingMissionId.value = missionId.takeIf { it.isNotBlank() }
+  }
+
+  fun consumePendingMission(missionId: String) {
+    if (_pendingMissionId.value == missionId) _pendingMissionId.value = null
+  }
+
   fun selectHomeTab(tab: HomeTab) {
     _selectedHomeTab.value = tab.index
   }

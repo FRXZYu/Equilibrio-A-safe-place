@@ -379,6 +379,7 @@ object CloudSyncHelper : CloudSyncGateway {
       db.streakFreezeDao().deleteAllFreezes()
       db.dailyPlanDao().deleteAllPlans()
       db.cosmeticDao().deleteAllUnlocks()
+      db.habitPauseDao().deleteAllPauses()
     }
     runCatching { EquilibrioWidgetUpdater.requestUpdate(appContext) }
   }

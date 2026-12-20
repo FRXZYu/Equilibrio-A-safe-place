@@ -10,7 +10,8 @@ data class EquilibrioWidgetSnapshot(
   val completedTodayOfThree: Int,
   val missionsLabel: String,
   val streakDays: Int,
-  val streakLabel: String
+  val streakLabel: String,
+  val nextMissionId: String? = null
 )
 
 object EquilibrioWidgetCalculator {
@@ -30,7 +31,8 @@ object EquilibrioWidgetCalculator {
     todayCompletedMissionIds: Set<String>,
     realScoresFloat: Map<Int, Float>,
     activeStreakDays: Int,
-    dailyGoalCount: Int = DAILY_GOAL_COUNT
+    dailyGoalCount: Int = DAILY_GOAL_COUNT,
+    nextMissionId: String? = null
   ): EquilibrioWidgetSnapshot {
     val safeDailyGoal = dailyGoalCount.coerceIn(1, 6)
     val rawCompletedCount = if (todayPlanMissionIds.isNotEmpty()) {
@@ -51,7 +53,8 @@ object EquilibrioWidgetCalculator {
       completedTodayOfThree = completedTodayOfTarget,
       missionsLabel = "$completedTodayOfTarget de $safeDailyGoal misiones hoy",
       streakDays = streakDays,
-      streakLabel = if (streakDays == 1) "1 día" else "$streakDays días"
+      streakLabel = if (streakDays == 1) "1 día" else "$streakDays días",
+      nextMissionId = nextMissionId?.takeIf { it.isNotBlank() }
     )
   }
 }

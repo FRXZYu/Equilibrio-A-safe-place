@@ -165,6 +165,8 @@ fun MainHomeScreen(
   onConnectCloud: (openEmailDirectly: Boolean) -> Unit = {},
   onSignOut: (() -> Unit)? = null,
   onDeleteAccount: (() -> Unit)? = null,
+  pendingMissionId: String? = null,
+  onPendingMissionConsumed: (String) -> Unit = {},
   modifier: Modifier = Modifier
 ) {
   var fallbackTab by remember { mutableIntStateOf(selectedTab.coerceIn(0, 3)) }
@@ -212,6 +214,13 @@ fun MainHomeScreen(
   val dailyPlanEntries by balanceRepository.todayDailyPlan.collectAsStateWithLifecycle(initialValue = emptyList())
   val currentDayKey by balanceRepository.currentDayKey.collectAsStateWithLifecycle()
   val isFrozenToday by balanceRepository.isFrozenToday.collectAsStateWithLifecycle(initialValue = false)
+  val pausedHabitMissionIdsToday by balanceRepository.pausedHabitMissionIdsToday.collectAsStateWithLifecycle(initialValue = emptySet())
+  val weeklyReview by balanceRepository.weeklyReview.collectAsStateWithLifecycle(
+    initialValue = com.equilibrio.domain.WeeklyReviewSummary()
+  )
+  val longTermProgress by balanceRepository.longTermProgress.collectAsStateWithLifecycle(
+    initialValue = com.equilibrio.domain.LongTermProgressSummary()
+  )
   val acceptedWeeklyChallengeId by balanceRepository.acceptedWeeklyChallengeId.collectAsStateWithLifecycle(initialValue = null)
   val notificationPrefs by balanceRepository.notificationPreferences.collectAsStateWithLifecycle(
     initialValue = balanceRepository.readNotificationPreferences()
@@ -549,6 +558,14 @@ fun MainHomeScreen(
     }
   }
 
+  LaunchedEffect(pendingMissionId, allMissions, weeklyChallenge) {
+    val missionId = pendingMissionId ?: return@LaunchedEffect
+    if (resolveMissionById(missionId) != null) {
+      activeDetailMissionId = missionId
+      onPendingMissionConsumed(missionId)
+    }
+  }
+
   val handleFreezeStreak: () -> Unit = {
     if (!isFreezingStreak) {
       isFreezingStreak = true
@@ -755,7 +772,9 @@ fun MainHomeScreen(
               realScores = realScores,
               liveHarmonyPercentage = liveHarmonyPercentage,
               completionsCount = syncedProfile.completedMissions,
-              customMissionsCount = customMissionsCount
+              customMissionsCount = customMissionsCount,
+              weeklyReview = weeklyReview,
+              longTermProgress = longTermProgress
             )
           }
 
@@ -1425,6 +1444,25 @@ fun MainHomeScreen(
         scope.launch {
           withContext(Dispatchers.IO) {
             runCatching { balanceRepository.toggleSaveMissionForLater(missionId) }
+          }
+        }
+      },
+      isPausedToday = currentDetailMission.id in pausedHabitMissionIdsToday,
+      onTogglePauseToday = {
+        val missionId = currentDetailMission.id
+        val wasPaused = missionId in pausedHabitMissionIdsToday
+        activeDetailMissionId = null
+        editingReflectionRecord = null
+        scope.launch {
+          withContext(Dispatchers.IO) {
+            runCatching {
+              if (wasPaused) {
+                balanceRepository.resumeHabitToday(missionId)
+              } else {
+                balanceRepository.pauseHabitToday(missionId)
+              }
+              balanceRepository.ensureDailyPlanForToday(report.scores)
+            }
           }
         }
       },

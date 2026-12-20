@@ -82,11 +82,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import com.equilibrio.R
 import com.equilibrio.model.DimensionsProvider
 import com.equilibrio.ui.components.AmbientLights
 import com.equilibrio.ui.components.CompactHexagonProgress
@@ -96,86 +99,80 @@ import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
 import com.equilibrio.ui.theme.EditorialSerif
 import com.equilibrio.ui.theme.EquilibrioColors
+import com.equilibrio.ui.theme.EquilibrioShapes
 import com.equilibrio.ui.theme.equilibrioColors
 import kotlinx.coroutines.delay
 
 private enum class AnswerStyle { RECOGNITION, FREQUENCY, SCENARIO }
 
 private data class AnswerOption(
-  val label: String,
+  @StringRes val labelRes: Int,
   val score: Int,
   val icon: ImageVector? = null
 )
 
 private data class QuestionSpec(
   val style: AnswerStyle,
-  val prompt: String,
-  val helper: String,
-  val phrase: String? = null,
+  @StringRes val promptRes: Int,
+  @StringRes val phraseRes: Int? = null,
   val options: List<AnswerOption>
 )
 
 private val recognitionScale = listOf(
-  AnswerOption("Nada", 1, Icons.Outlined.SentimentVeryDissatisfied),
-  AnswerOption("Poco", 4, Icons.Outlined.SentimentDissatisfied),
-  AnswerOption("Bastante", 7, Icons.Outlined.SentimentSatisfied),
-  AnswerOption("Totalmente", 10, Icons.Outlined.SentimentVerySatisfied)
+  AnswerOption(R.string.q_option_none, 1, Icons.Outlined.SentimentVeryDissatisfied),
+  AnswerOption(R.string.q_option_little, 4, Icons.Outlined.SentimentDissatisfied),
+  AnswerOption(R.string.q_option_quite, 7, Icons.Outlined.SentimentSatisfied),
+  AnswerOption(R.string.q_option_totally, 10, Icons.Outlined.SentimentVerySatisfied)
 )
 
 private val frequencyScale = listOf(
-  AnswerOption("Nunca", 1, Icons.Outlined.EventBusy),
-  AnswerOption("A veces", 4, Icons.Outlined.EventRepeat),
-  AnswerOption("Casi siempre", 7, Icons.Outlined.EventAvailable),
-  AnswerOption("Siempre", 10, Icons.Outlined.CheckCircle)
+  AnswerOption(R.string.q_freq_never, 1, Icons.Outlined.EventBusy),
+  AnswerOption(R.string.q_freq_sometimes, 4, Icons.Outlined.EventRepeat),
+  AnswerOption(R.string.q_freq_almost_always, 7, Icons.Outlined.EventAvailable),
+  AnswerOption(R.string.q_freq_always, 10, Icons.Outlined.CheckCircle)
 )
 
 private val questionSpecs: Map<Int, QuestionSpec> = mapOf(
   0 to QuestionSpec(
     style = AnswerStyle.RECOGNITION,
-    prompt = "¿Qué tanto te suena esta frase?",
-    phrase = "Me hablo con la misma paciencia que le daría a alguien que quiero.",
-    helper = "Sin pensarlo demasiado: lo primero que sientas al leerla.",
+    promptRes = R.string.q_prompt_phrase,
+    phraseRes = R.string.q_phrase_self,
     options = recognitionScale
   ),
   1 to QuestionSpec(
     style = AnswerStyle.FREQUENCY,
-    prompt = "Esta semana, ¿cuánto se movió tu cuerpo?",
-    helper = "Cuenta caminatas, baile, deporte o cualquier movimiento real.",
+    promptRes = R.string.q_prompt_exercise,
     options = frequencyScale
   ),
   2 to QuestionSpec(
     style = AnswerStyle.SCENARIO,
-    prompt = "¿Cómo han sido tus últimas noches?",
-    helper = "Elige la que más se parezca, no la perfecta.",
+    promptRes = R.string.q_prompt_sleep,
     options = listOf(
-      AnswerOption("Duermo bien casi todas", 9, Icons.Outlined.DarkMode),
-      AnswerOption("Hay noches buenas y malas", 6, Icons.Outlined.NightsStay),
-      AnswerOption("Me cuesta apagar la cabeza", 3, Icons.Outlined.Psychology),
-      AnswerOption("Siento que no descanso", 1, Icons.Outlined.CloudOff)
+      AnswerOption(R.string.q_sleep_1, 9, Icons.Outlined.DarkMode),
+      AnswerOption(R.string.q_sleep_2, 6, Icons.Outlined.NightsStay),
+      AnswerOption(R.string.q_sleep_3, 3, Icons.Outlined.Psychology),
+      AnswerOption(R.string.q_sleep_4, 1, Icons.Outlined.CloudOff)
     )
   ),
   3 to QuestionSpec(
     style = AnswerStyle.RECOGNITION,
-    prompt = "¿Qué tanto te suena esta frase?",
-    phrase = "Tengo a quién contarle mis días cuando algo me pesa.",
-    helper = "Piensa en personas reales, no en la idea de tenerlas.",
+    promptRes = R.string.q_prompt_phrase,
+    phraseRes = R.string.q_phrase_others,
     options = recognitionScale
   ),
   4 to QuestionSpec(
     style = AnswerStyle.SCENARIO,
-    prompt = "Lo que haces por disfrute…",
-    helper = "Sin contar lo que haces por obligación o para otros.",
+    promptRes = R.string.q_prompt_hobbies,
     options = listOf(
-      AnswerOption("Es parte fija de mi semana", 9, Icons.Outlined.Celebration),
-      AnswerOption("Aparece cuando queda tiempo", 6, Icons.Outlined.Schedule),
-      AnswerOption("Casi siempre lo dejo para después", 3, Icons.Outlined.HourglassEmpty),
-      AnswerOption("No recuerdo cuándo fue la última vez", 1, Icons.Outlined.Block)
+      AnswerOption(R.string.q_hobby_1, 9, Icons.Outlined.Celebration),
+      AnswerOption(R.string.q_hobby_2, 6, Icons.Outlined.Schedule),
+      AnswerOption(R.string.q_hobby_3, 3, Icons.Outlined.HourglassEmpty),
+      AnswerOption(R.string.q_hobby_4, 1, Icons.Outlined.Block)
     )
   ),
   5 to QuestionSpec(
     style = AnswerStyle.FREQUENCY,
-    prompt = "Siento que avanzo hacia la versión de mí que quiero ser.",
-    helper = "No hacia la perfección: hacia tu propia dirección.",
+    promptRes = R.string.q_prompt_excellence,
     options = frequencyScale
   )
 )
@@ -326,16 +323,16 @@ fun QuestionnaireScreen(
           ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            if (curSpec.phrase != null) {
+            if (curSpec.phraseRes != null) {
               QuoteBlock(
-                phrase = curSpec.phrase,
+                phrase = stringResource(curSpec.phraseRes),
                 accent = curAccent,
-                title = curSpec.prompt
+                title = stringResource(curSpec.promptRes)
               )
             } else {
               Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                 Text(
-                  text = curSpec.prompt,
+                  text = stringResource(curSpec.promptRes),
                   style = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = EditorialSerif,
                     fontWeight = FontWeight.Bold,
@@ -398,7 +395,7 @@ fun QuestionnaireScreen(
             },
             enabled = !isFinishing,
             interactionSource = prevInteraction,
-            shape = RoundedCornerShape(50),
+            shape = EquilibrioShapes.pill,
             colors = ButtonDefaults.buttonColors(
               containerColor = eqColors.surfaceCard.copy(alpha = 0.7f),
               contentColor = eqColors.textPrimary
@@ -416,7 +413,7 @@ fun QuestionnaireScreen(
               modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Atrás", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.q_back), style = MaterialTheme.typography.labelLarge)
           }
         }
 
@@ -433,7 +430,7 @@ fun QuestionnaireScreen(
           },
           enabled = nextEnabled,
           interactionSource = nextInteraction,
-          shape = RoundedCornerShape(50),
+          shape = EquilibrioShapes.pill,
           colors = ButtonDefaults.buttonColors(
             containerColor = dimensionAccent,
             contentColor = eqColors.onAccentPrimary,
@@ -460,7 +457,7 @@ fun QuestionnaireScreen(
               when (state) {
                 2 -> {
                   Text(
-                    text = "Ver mi hexágono",
+                    text = stringResource(R.string.q_see_hexagon),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                   )
                   Spacer(modifier = Modifier.width(6.dp))
@@ -472,19 +469,19 @@ fun QuestionnaireScreen(
                 }
                 1 -> {
                   Text(
-                    text = "Siguiente",
+                    text = stringResource(R.string.q_next),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                   )
                   Spacer(modifier = Modifier.width(6.dp))
                   Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Siguiente",
+                    contentDescription = stringResource(R.string.q_next),
                     modifier = Modifier.size(18.dp)
                   )
                 }
                 else -> {
                   Text(
-                    text = "Elige una respuesta",
+                    text = stringResource(R.string.q_choose_answer),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
                   )
                 }
@@ -526,7 +523,7 @@ private fun QuestionnaireTopBar(
         Box(contentAlignment = Alignment.Center) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Atrás",
+            contentDescription = stringResource(R.string.q_back),
             tint = eqColors.textTertiary,
             modifier = Modifier.size(20.dp)
           )
@@ -642,7 +639,7 @@ private fun RecognitionOptions(
     options.forEachIndexed { index, option ->
       StaggeredAnswer(index, modifier = Modifier.weight(1f).fillMaxWidth()) {
         val selected = option.score == selectedScore
-        val shape = RoundedCornerShape(16.dp)
+        val shape = EquilibrioShapes.option
         val background by animateColorAsState(
           targetValue = if (selected) accent.copy(alpha = 0.14f) else eqColors.surfaceCard.copy(alpha = 0.5f),
           animationSpec = tween(220),
@@ -688,7 +685,7 @@ private fun RecognitionOptions(
           }
           Spacer(modifier = Modifier.width(12.dp))
           Text(
-            text = option.label,
+            text = stringResource(option.labelRes),
             style = MaterialTheme.typography.titleLarge.copy(
               fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             ),
@@ -725,7 +722,7 @@ private fun FrequencyOptions(
         rowOptions.forEachIndexed { colIndex, option ->
           StaggeredAnswer(rowIndex * 2 + colIndex, modifier = Modifier.weight(1f).fillMaxHeight()) {
             val selected = option.score == selectedScore
-            val shape = RoundedCornerShape(20.dp)
+            val shape = EquilibrioShapes.optionLarge
             val background by animateColorAsState(
               targetValue = if (selected) accent else eqColors.surfaceCard.copy(alpha = 0.5f),
               animationSpec = tween(220),
@@ -752,7 +749,7 @@ private fun FrequencyOptions(
               )
               Spacer(modifier = Modifier.height(8.dp))
               Text(
-                text = option.label,
+                text = stringResource(option.labelRes),
                 style = MaterialTheme.typography.titleMedium.copy(
                   fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                   textAlign = TextAlign.Center
@@ -817,7 +814,7 @@ private fun ScenarioCard(
   modifier: Modifier = Modifier
 ) {
   val eqColors = MaterialTheme.equilibrioColors
-  val shape = RoundedCornerShape(20.dp)
+  val shape = EquilibrioShapes.optionLarge
   val background by animateColorAsState(
     targetValue = if (selected) accent.copy(alpha = 0.14f) else eqColors.surfaceCard.copy(alpha = 0.5f),
     animationSpec = tween(220),
@@ -850,7 +847,7 @@ private fun ScenarioCard(
         Spacer(modifier = Modifier.height(12.dp))
       }
       Text(
-        text = option.label,
+        text = stringResource(option.labelRes),
         style = MaterialTheme.typography.titleMedium.copy(
           fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
           lineHeight = 21.sp

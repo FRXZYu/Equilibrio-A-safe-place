@@ -13,6 +13,7 @@ import com.equilibrio.domain.DayKey
 import com.equilibrio.domain.HelpfulnessRating
 import com.equilibrio.domain.HelpfulnessSummary
 import com.equilibrio.domain.HexagonCalculator
+import com.equilibrio.domain.WeeklyReviewCalculator
 import com.equilibrio.model.AssessmentReport
 import com.equilibrio.model.BalanceMission
 import com.equilibrio.model.GamificationStats
@@ -78,6 +79,7 @@ class BalanceRepository(
   val dailyPlanDao = database.dailyPlanDao()
   val streakFreezeDao = database.streakFreezeDao()
   val cosmeticDao = database.cosmeticDao()
+  val habitPauseDao = database.habitPauseDao()
 
   companion object {
     const val STREAK_FREEZE_COST_EXP = 100
@@ -182,6 +184,18 @@ class BalanceRepository(
     HexagonCalculator.calculateHelpfulnessSummary(completions)
   }
 
+  /** Revisión semanal (7 días vs 7 anteriores) para la pestaña Logros. */
+  val weeklyReview: Flow<com.equilibrio.domain.WeeklyReviewSummary> =
+    combine(allCompletions, currentDayKey) { completions, _ ->
+      WeeklyReviewCalculator.calculateWeeklyReview(completions, dayKey)
+    }
+
+  /** Progreso a largo plazo (30 días vs 30 anteriores) por dimensión. */
+  val longTermProgress: Flow<com.equilibrio.domain.LongTermProgressSummary> =
+    combine(allCompletions, currentDayKey) { completions, _ ->
+      WeeklyReviewCalculator.calculateLongTermProgress(completions, dayKey)
+    }
+
   val todayCompletions: Flow<List<CompletionRecord>> = currentDayKey.flatMapLatest { date ->
     completionDao.getCompletionsForDate(date).map { list -> list.map { it.toDomain() } }
   }
@@ -196,8 +210,40 @@ class BalanceRepository(
 
   val allFreezes: Flow<List<StreakFreezeEntity>> = streakFreezeDao.getAllFreezes()
 
-  val frozenDates: Flow<Set<String>> = allFreezes.map { freezes ->
-    freezes.map { it.date }.toSet()
+  /** Todas las pausas de hábitos (para proteger la racha en días pausados). */
+  val allHabitPauses: Flow<List<com.equilibrio.data.db.HabitPauseEntity>> =
+    habitPauseDao.getAllPauses()
+
+  /** IDs de hábitos pausados hoy: no entran en el plan del día. */
+  val pausedHabitMissionIdsToday: Flow<Set<String>> =
+    combine(allHabitPauses, currentDayKey) { pauses, today ->
+      pauses.filter { it.date == today }.map { it.missionId }.toSet()
+    }
+
+  /** Fechas con al menos un hábito pausado: cuentan como día cuidado para la racha. */
+  val pausedHabitDates: Flow<Set<String>> =
+    allHabitPauses.map { pauses -> pauses.map { it.date }.toSet() }
+
+  suspend fun pauseHabitToday(missionId: String) {
+    val today = dayKey.today()
+    habitPauseDao.deletePausesBefore(today)
+    habitPauseDao.insertPause(
+      com.equilibrio.data.db.HabitPauseEntity(missionId = missionId, date = today)
+    )
+    safeRequestWidgetUpdate()
+  }
+
+  suspend fun resumeHabitToday(missionId: String) {
+    habitPauseDao.deletePause(missionId, dayKey.today())
+    safeRequestWidgetUpdate()
+  }
+
+  suspend fun isHabitPausedToday(missionId: String): Boolean =
+    habitPauseDao.getPause(missionId, dayKey.today()) != null
+
+  /** Congelaciones + días con hábito pausado: ambos protegen la racha. */
+  val frozenDates: Flow<Set<String>> = combine(allFreezes, pausedHabitDates) { freezes, pausedDates ->
+    freezes.map { it.date }.toSet() + pausedDates
   }
 
   val isFrozenToday: Flow<Boolean> = combine(frozenDates, currentDayKey) { dates, today ->
@@ -215,15 +261,19 @@ class BalanceRepository(
     defaultIds + list.map { it.id }.toSet()
   }
 
+  private val freezesAndPausedDates: Flow<Pair<List<StreakFreezeEntity>, Set<String>>> =
+    combine(allFreezes, pausedHabitDates) { freezes, pausedDates -> freezes to pausedDates }
+
   val userProfileFlow: Flow<UserProfile> = combine(
     allCompletions,
-    allFreezes,
+    freezesAndPausedDates,
     allCosmeticUnlocks,
     assessmentRepository.baseProfileFlow,
     currentDayKey
-  ) { completions, freezes, cosmetics, baseProfile, todayDate ->
+  ) { completions, freezesAndPaused, cosmetics, baseProfile, todayDate ->
+    val (freezes, pausedDates) = freezesAndPaused
     val activeDays = HexagonCalculator.calculateActiveDaysLast14(completions, dayKey)
-    val frozenDateSet = freezes.map { it.date }.toSet()
+    val frozenDateSet = freezes.map { it.date }.toSet() + pausedDates
     val streak = HexagonCalculator.calculateStreak(completions, dayKey, frozenDateSet)
     val earnedExp = HexagonCalculator.calculateEarnedExp(completions)
     val freezeSpent = freezes.sumOf { it.expSpent.coerceAtLeast(0) }
@@ -258,10 +308,11 @@ class BalanceRepository(
   private suspend fun buildFullCatalog(perceivedScores: Map<Int, Int>): List<BalanceMission> {
     val focus = assessmentRepository.chosenFocusDimensionsFlow.value
     val base = MissionsProvider.generateMissionsForUser(perceivedScores, focus)
+    val pausedToday = habitPauseDao.getPausesForDateOnce(dayKey.today()).map { it.missionId }.toSet()
     val custom = missionDao.getAllCustomMissions().first()
       .map { it.toBalanceMission().withHabitSchedule(dayKey) }
-      .filter { !it.isHabitExpired && it.isHabitScheduledToday }
-    return (custom + base).distinctBy { it.id }
+      .filter { !it.isHabitExpired && it.isHabitScheduledToday && it.id !in pausedToday }
+    return (custom + base.filter { it.id !in pausedToday }).distinctBy { it.id }
   }
 
   /**

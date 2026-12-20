@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.EditNote
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -94,7 +96,9 @@ fun MissionDetailModal(
   onUnmarkCompleted: () -> Unit,
   onSaveReflection: (HelpfulnessRating?, String) -> Unit,
   onSaveForLater: () -> Unit,
-  onSwitchToTwoMinute: (() -> Unit)? = null
+  onSwitchToTwoMinute: (() -> Unit)? = null,
+  isPausedToday: Boolean = false,
+  onTogglePauseToday: (() -> Unit)? = null
 ) {
   val eqColors = MaterialTheme.equilibrioColors
   val accentColor = eqColors.dimensionColor(mission.dimensionIndex)
@@ -644,6 +648,50 @@ fun MissionDetailModal(
                   text = if (mission.isSavedForLater) "Quitar de guardadas" else "Guardar para otro momento",
                   style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
+              }
+
+              if (mission.isHabit && onTogglePauseToday != null) {
+                val pauseInteraction = rememberBounceInteractionSource()
+                Button(
+                  onClick = {
+                    if (isActionInFlight) return@Button
+                    isActionInFlight = true
+                    onTogglePauseToday()
+                  },
+                  enabled = !isActionInFlight,
+                  interactionSource = pauseInteraction,
+                  shape = RoundedCornerShape(18.dp),
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isPausedToday) {
+                      eqColors.accentPrimary.copy(alpha = 0.16f)
+                    } else {
+                      eqColors.surfaceVariant
+                    },
+                    contentColor = eqColors.accentText
+                  ),
+                  elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .bouncyScale(pauseInteraction)
+                    .testTag("btn_pause_habit_today")
+                ) {
+                  Icon(
+                    imageVector = if (isPausedToday) Icons.Filled.PlayArrow else Icons.Outlined.PauseCircleOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = eqColors.accentText
+                  )
+                  Spacer(modifier = Modifier.width(8.dp))
+                  Text(
+                    text = if (isPausedToday) {
+                      "Reanudar hábito hoy"
+                    } else {
+                      "Pausar hoy, sin romper la racha"
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                  )
+                }
               }
 
               if (!isOffDayHabit && onSwitchToTwoMinute != null) {

@@ -80,7 +80,11 @@ class EquilibrioWidgetProvider : AppWidgetProvider() {
           todayCompletedMissionIds = todayCompleted,
           realScoresFloat = realScoresFloat,
           activeStreakDays = userProfile.activeStreakDays,
-          dailyGoalCount = dailyGoalCount
+          dailyGoalCount = dailyGoalCount,
+          nextMissionId = todayPlan
+            .sortedBy { it.slotIndex }
+            .firstOrNull { it.missionId !in todayCompleted }
+            ?.missionId
         )
 
         for (widgetId in appWidgetIds) {
@@ -101,6 +105,7 @@ class EquilibrioWidgetProvider : AppWidgetProvider() {
   companion object {
     const val ACTION_REFRESH_WIDGET = "com.equilibrio.widget.ACTION_REFRESH_EQUILIBRIO_WIDGET"
     private const val WIDGET_TAP_REQUEST_CODE = 4202
+    private const val WIDGET_ACTION_REQUEST_CODE = 4203
 
     fun buildRemoteViews(
       context: Context,
@@ -144,6 +149,22 @@ class EquilibrioWidgetProvider : AppWidgetProvider() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
       )
       views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+      val actionIntent = Intent(context, MainActivity::class.java).apply {
+        putExtra(MainActivity.EXTRA_TARGET_TAB, HomeTab.HOY.index)
+        putExtra(MainActivity.EXTRA_TARGET_DESTINATION, HomeTab.HOY.name)
+        snapshot.nextMissionId?.let { putExtra(MainActivity.EXTRA_TARGET_MISSION_ID, it) }
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+          Intent.FLAG_ACTIVITY_CLEAR_TOP or
+          Intent.FLAG_ACTIVITY_SINGLE_TOP
+      }
+      val actionPendingIntent = PendingIntent.getActivity(
+        context,
+        WIDGET_ACTION_REQUEST_CODE,
+        actionIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      )
+      runCatching { views.setOnClickPendingIntent(R.id.widget_action_button, actionPendingIntent) }
 
       return views
     }

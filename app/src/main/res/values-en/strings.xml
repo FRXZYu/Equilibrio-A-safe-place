@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Equilibrio</string>
+    <string name="widget_equilibrio_description">Summary of your hexagon, today\'s missions and streak</string>
+    <string name="widget_missions_default">0 of 3 missions today</string>
+    <string name="widget_streak_default">0 days</string>
+    <string name="widget_action_label">Start</string>
+    <string name="widget_action_description">Open the next pending mission</string>
+
+    <!-- Initial questionnaire -->
+    <string name="q_option_none">Not at all</string>
+    <string name="q_option_little">A little</string>
+    <string name="q_option_quite">Quite a bit</string>
+    <string name="q_option_totally">Completely</string>
+    <string name="q_freq_never">Never</string>
+    <string name="q_freq_sometimes">Sometimes</string>
+    <string name="q_freq_almost_always">Almost always</string>
+    <string name="q_freq_always">Always</string>
+    <string name="q_sleep_1">I sleep well most nights</string>
+    <string name="q_sleep_2">Some nights are good, some are not</string>
+    <string name="q_sleep_3">It\'s hard to switch my mind off</string>
+    <string name="q_sleep_4">I don\'t feel rested</string>
+    <string name="q_hobby_1">It\'s a fixed part of my week</string>
+    <string name="q_hobby_2">It happens when there\'s time</string>
+    <string name="q_hobby_3">I almost always leave it for later</string>
+    <string name="q_hobby_4">I can\'t remember the last time</string>
+    <string name="q_prompt_phrase">How much does this phrase sound like you?</string>
+    <string name="q_phrase_self">I talk to myself with the same patience I would give someone I love.</string>
+    <string name="q_phrase_others">I have someone to tell my days to when something weighs on me.</string>
+    <string name="q_prompt_exercise">This week, how much did your body move?</string>
+    <string name="q_prompt_sleep">How have your recent nights been?</string>
+    <string name="q_prompt_hobbies">What you do for enjoyment…</string>
+    <string name="q_prompt_excellence">I feel I\'m moving toward the version of me I want to be.</string>
+    <string name="q_back">Back</string>
+    <string name="q_next">Next</string>
+    <string name="q_choose_answer">Choose an answer</string>
+    <string name="q_see_hexagon">See my hexagon</string>
+</resources>

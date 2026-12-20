@@ -1,6 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Equilibrio</string>
     <string name="widget_equilibrio_description">Resumen de tu hexágono, misiones de hoy y racha</string>
     <string name="widget_missions_default">0 de 3 misiones hoy</string>
     <string name="widget_streak_default">0 días</string>
+    <string name="widget_action_label">Empezar</string>
+    <string name="widget_action_description">Abrir la próxima misión pendiente</string>
+
+    <!-- Cuestionario inicial -->
+    <string name="q_option_none">Nada</string>
+    <string name="q_option_little">Poco</string>
+    <string name="q_option_quite">Bastante</string>
+    <string name="q_option_totally">Totalmente</string>
+    <string name="q_freq_never">Nunca</string>
+    <string name="q_freq_sometimes">A veces</string>
+    <string name="q_freq_almost_always">Casi siempre</string>
+    <string name="q_freq_always">Siempre</string>
+    <string name="q_sleep_1">Duermo bien casi todas</string>
+    <string name="q_sleep_2">Hay noches buenas y malas</string>
+    <string name="q_sleep_3">Me cuesta apagar la cabeza</string>
+    <string name="q_sleep_4">Siento que no descanso</string>
+    <string name="q_hobby_1">Es parte fija de mi semana</string>
+    <string name="q_hobby_2">Aparece cuando queda tiempo</string>
+    <string name="q_hobby_3">Casi siempre lo dejo para después</string>
+    <string name="q_hobby_4">No recuerdo cuándo fue la última vez</string>
+    <string name="q_prompt_phrase">¿Qué tanto te suena esta frase?</string>
+    <string name="q_phrase_self">Me hablo con la misma paciencia que le daría a alguien que quiero.</string>
+    <string name="q_phrase_others">Tengo a quién contarle mis días cuando algo me pesa.</string>
+    <string name="q_prompt_exercise">Esta semana, ¿cuánto se movió tu cuerpo?</string>
+    <string name="q_prompt_sleep">¿Cómo han sido tus últimas noches?</string>
+    <string name="q_prompt_hobbies">Lo que haces por disfrute…</string>
+    <string name="q_prompt_excellence">Siento que avanzo hacia la versión de mí que quiero ser.</string>
+    <string name="q_back">Atrás</string>
+    <string name="q_next">Siguiente</string>
+    <string name="q_choose_answer">Elige una respuesta</string>
+    <string name="q_see_hexagon">Ver mi hexágono</string>
 </resources>

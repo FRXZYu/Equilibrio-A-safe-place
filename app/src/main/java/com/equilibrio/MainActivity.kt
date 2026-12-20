@@ -57,6 +57,10 @@ class MainActivity : ComponentActivity() {
   companion object {
     const val EXTRA_TARGET_TAB = "extra_target_tab"
     const val EXTRA_TARGET_DESTINATION = "extra_target_destination"
+    const val EXTRA_TARGET_MISSION_ID = "extra_target_mission_id"
+
+    internal fun resolveTargetMissionIdFromIntent(intent: Intent?): String? =
+      intent?.getStringExtra(EXTRA_TARGET_MISSION_ID)?.takeIf { it.isNotBlank() }
 
     internal fun resolveTargetTabFromIntent(intent: Intent?): HomeTab? {
       val destinationName = intent?.getStringExtra(EXTRA_TARGET_DESTINATION)
@@ -134,6 +138,7 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun applyTargetTabFromIntent(intent: Intent?) {
+    resolveTargetMissionIdFromIntent(intent)?.let { viewModel.requestOpenMission(it) }
     val targetTab = resolveTargetTabFromIntent(intent) ?: return
     viewModel.selectHomeTab(targetTab)
     if (viewModel.uiState.value !is AppScreenState.Home) {
@@ -148,6 +153,7 @@ fun EquilibrioApp(
   isCloudSignedIn: Boolean = false
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val pendingMissionId by viewModel.pendingMissionId.collectAsStateWithLifecycle()
   val selectedHomeTab by viewModel.selectedHomeTab.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -296,6 +302,10 @@ fun EquilibrioApp(
         MainHomeScreen(
           userProfile = state.userProfile,
           report = state.report,
+          pendingMissionId = pendingMissionId,
+          onPendingMissionConsumed = { missionId ->
+            viewModel.consumePendingMission(missionId)
+          },
           selectedTab = selectedHomeTab,
           onSelectTab = { tab ->
             viewModel.selectHomeTab(tab)

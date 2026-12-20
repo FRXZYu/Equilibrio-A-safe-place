@@ -187,6 +187,10 @@ fun LogrosSection(
   liveHarmonyPercentage: Int,
   completionsCount: Int,
   customMissionsCount: Int,
+  weeklyReview: com.equilibrio.domain.WeeklyReviewSummary =
+    com.equilibrio.domain.WeeklyReviewSummary(),
+  longTermProgress: com.equilibrio.domain.LongTermProgressSummary =
+    com.equilibrio.domain.LongTermProgressSummary(),
   onScrolledChanged: (Boolean) -> Unit = {},
   modifier: Modifier = Modifier
 ) {
@@ -425,6 +429,123 @@ fun LogrosSection(
             }
           }
         }
+        }
+      }
+
+      // 2.5 Revisión semanal y progreso a largo plazo
+      item(key = "logros_weekly_review") {
+        StaggeredEntrance(index = 1) {
+          Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = eqColors.surfaceCard,
+            border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("card_weekly_review")
+          ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+              Text(
+                text = "Tu semana",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = eqColors.textPrimary
+              )
+              Spacer(modifier = Modifier.height(4.dp))
+              Text(
+                text = if (weeklyReview.currentActions == 0) {
+                  "Todavía no hay acciones esta semana. Un paso pequeño también cuenta."
+                } else {
+                  val delta = weeklyReview.deltaActions
+                  val deltaText = when {
+                    delta > 0 -> " · ${weeklyReview.currentActiveDays} días activos"
+                    delta < 0 -> " · semana más tranquila, sin culpa"
+                    else -> " · mismo ritmo que la semana pasada"
+                  }
+                  "${weeklyReview.currentActions} acciones esta semana$deltaText. " +
+                    "La anterior fueron ${weeklyReview.previousActions}."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = eqColors.textSecondary
+              )
+              val bestLabel = weeklyReview.bestDimensionIndex?.let { idx ->
+                com.equilibrio.model.DimensionsProvider.dimensions.getOrNull(idx)?.title
+              }
+              if (bestLabel != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                  text = "Tu área más cuidada: $bestLabel" +
+                    (weeklyReview.helpfulCount.takeIf { it > 0 }?.let { " · ${it} te ayudó" } ?: ""),
+                  style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                  color = eqColors.dimensionColor(weeklyReview.bestDimensionIndex ?: 0)
+                )
+              }
+            }
+          }
+        }
+      }
+
+      item(key = "logros_long_term_progress") {
+        StaggeredEntrance(index = 1) {
+          Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = eqColors.surfaceCard,
+            border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("card_long_term_progress")
+          ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+              Text(
+                text = "Tu progreso este mes",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = eqColors.textPrimary
+              )
+              Spacer(modifier = Modifier.height(4.dp))
+              Text(
+                text = "Últimos 30 días frente a los 30 anteriores: " +
+                  "${longTermProgress.currentTotal} acciones " +
+                  "(${if (longTermProgress.deltaTotal >= 0) "+" else ""}${longTermProgress.deltaTotal}).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = eqColors.textSecondary
+              )
+              Spacer(modifier = Modifier.height(12.dp))
+              longTermProgress.dimensions.filter { it.currentActions > 0 || it.previousActions > 0 }
+                .forEach { progress ->
+                  val dim = com.equilibrio.model.DimensionsProvider.dimensions
+                    .getOrNull(progress.dimensionIndex)
+                  if (dim != null) {
+                    Row(
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                    ) {
+                      Box(
+                        modifier = Modifier
+                          .size(8.dp)
+                          .clip(CircleShape)
+                          .background(eqColors.dimensionColor(progress.dimensionIndex))
+                      )
+                      Spacer(modifier = Modifier.width(8.dp))
+                      Text(
+                        text = dim.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = eqColors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                      )
+                      Text(
+                        text = if (progress.delta > 0) "+${progress.delta}" else "${progress.delta}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = when {
+                          progress.delta > 0 -> eqColors.successText
+                          progress.delta < 0 -> eqColors.alertText
+                          else -> eqColors.textTertiary
+                        }
+                      )
+                    }
+                  }
+                }
+            }
+          }
         }
       }
 
