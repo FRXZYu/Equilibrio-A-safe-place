@@ -160,9 +160,9 @@ fun MissionsSection(
   val categories = remember {
     listOf(
       "Todas",
-      "1.5x Enfoque",
+      "1.5x",
       "Guardadas",
-      "Tus creaciones"
+      "Creadas"
     )
   }
   val safeCategoryIndex = selectedCategoryIndex.coerceIn(0, categories.lastIndex)

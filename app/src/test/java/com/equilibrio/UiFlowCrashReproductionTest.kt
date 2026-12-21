@@ -524,7 +524,7 @@ class UiFlowCrashReproductionTest {
     val cardBounds = composeRule.onNodeWithTag("profile_hero_card").getUnclippedBoundsInRoot()
     val cardW = (cardBounds.right - cardBounds.left).value
     val cardH = (cardBounds.bottom - cardBounds.top).value
-    assertTrue("Expected full-width card >= 340dp on w411dp, got $cardW", cardW >= 340f)
+    assertTrue("Expected compact hero card ~320dp, got $cardW", cardW in 300f..340f)
     assertTrue("Expected 4:5 aspect ratio, got ${cardH / cardW}", abs((cardH / cardW) - 1.25f) < 0.05f)
 
     // Botón editar solo icono (sin texto "Editar" ni "Editando" en píldora)
@@ -569,7 +569,7 @@ class UiFlowCrashReproductionTest {
     assertTrue(composeRule.onAllNodesWithTag("daily_message_dialog").fetchSemanticsNodes().isEmpty())
     composeRule.onNodeWithTag("hoy_scroll_container").performTouchInput { swipeUp() }
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("btn_hoy_next_phrase").assertIsDisplayed()
+    composeRule.onNodeWithTag("hoy_daily_message").assertIsDisplayed()
   }
 
   @Test

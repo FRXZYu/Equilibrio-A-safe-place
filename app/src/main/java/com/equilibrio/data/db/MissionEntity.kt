@@ -37,15 +37,7 @@ data class MissionEntity(
       title = title,
       summary = description.take(70),
       description = description,
-      steps = if (realSteps.isNotEmpty()) {
-        realSteps
-      } else {
-        listOf(
-          "Reserva ${durationLabel.lowercase()} sin prisas para esta acción.",
-          description,
-          "Al terminar, anota cómo te hizo sentir."
-        )
-      },
+      steps = realSteps,
       benefit = benefit,
       durationLabel = durationLabel,
       durationMinutes = durationMinutes,

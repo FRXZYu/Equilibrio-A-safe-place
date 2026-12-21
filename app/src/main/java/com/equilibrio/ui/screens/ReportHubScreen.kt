@@ -473,9 +473,8 @@ private fun HexagonHero(
       previousScores = null,
       selectedDimensionIndex = activeDimensionIndex,
       onDimensionSelect = onDimensionSelect,
-      modifier = Modifier
-        .fillMaxWidth(0.95f)
-        .aspectRatio(1f)
+      showDimensionChips = false,
+      modifier = Modifier.fillMaxWidth(0.95f)
     )
   }
 }

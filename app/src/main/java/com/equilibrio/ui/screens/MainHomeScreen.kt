@@ -100,6 +100,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.equilibrio.data.BalanceRepository
 import com.equilibrio.data.ProfilePhotoStorage
+import com.equilibrio.data.StepSuggestionEngine
 import com.equilibrio.data.StreakFreezeResult
 import com.equilibrio.data.db.MissionEntity
 import com.equilibrio.domain.CompletionRecord
@@ -842,6 +843,8 @@ fun MainHomeScreen(
     )
 
     // 4. FLOATING ACTION BUTTON (+) CON PÍLDORAS DESPLEGABLES
+    // Solo en las pestañas donde tiene sentido crear misiones.
+    if (currentTab == HomeTab.HOY.index || currentTab == HomeTab.EXPLORAR.index) {
     Column(
       modifier = Modifier
         .align(Alignment.BottomEnd)
@@ -932,6 +935,7 @@ fun MainHomeScreen(
             .rotate(rotationDegree)
         )
       }
+    }
     }
     }
 
@@ -1263,26 +1267,6 @@ fun MainHomeScreen(
                 overflow = TextOverflow.Ellipsis
               )
 
-              if (popupMessage.statsSummary.isNotBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                  shape = CircleShape,
-                  color = eqColors.surfaceVariant,
-                  border = BorderStroke(0.8.dp, eqColors.hairlineBorder)
-                ) {
-                  Text(
-                    text = popupMessage.statsSummary,
-                    style = MaterialTheme.typography.labelLarge.copy(
-                      fontWeight = FontWeight.SemiBold,
-                      fontFeatureSettings = "tnum"
-                    ),
-                    color = eqColors.textPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                  )
-                }
-              }
-
               Spacer(modifier = Modifier.height(20.dp))
 
               Button(
@@ -1327,27 +1311,40 @@ fun MainHomeScreen(
         scope.launch {
           withContext(Dispatchers.IO) {
             runCatching {
-              balanceRepository.insertCustomMission(
-                MissionEntity(
-                  id = newMission.id,
-                  dimensionIndex = newMission.dimensionIndex.coerceIn(0, 5),
-                  title = newMission.title,
-                  description = newMission.description,
-                  benefit = newMission.benefit,
-                  durationLabel = newMission.durationLabel,
-                  durationMinutes = newMission.durationMinutes,
-                  frequency = newMission.frequency,
-                  isHabit = newMission.isHabit,
-                  expReward = newMission.expReward.coerceAtLeast(0),
-                  difficulty = newMission.difficulty,
-                  habitDays = HabitScheduleEvaluator.serializeHabitDays(newMission.habitDays),
-                  habitEndRule = newMission.habitEndRule,
-                  createdAtMillis = newMission.createdAtMillis,
-                  habitRepeatWeeks = newMission.habitRepeatWeeks.coerceIn(1, 8),
-                  steps = newMission.steps.joinToString("\n")
-                )
+              val entity = MissionEntity(
+                id = newMission.id,
+                dimensionIndex = newMission.dimensionIndex.coerceIn(0, 5),
+                title = newMission.title,
+                description = newMission.description,
+                benefit = newMission.benefit,
+                durationLabel = newMission.durationLabel,
+                durationMinutes = newMission.durationMinutes,
+                frequency = newMission.frequency,
+                isHabit = newMission.isHabit,
+                expReward = newMission.expReward.coerceAtLeast(0),
+                difficulty = newMission.difficulty,
+                habitDays = HabitScheduleEvaluator.serializeHabitDays(newMission.habitDays),
+                habitEndRule = newMission.habitEndRule,
+                createdAtMillis = newMission.createdAtMillis,
+                habitRepeatWeeks = newMission.habitRepeatWeeks.coerceIn(1, 8)
               )
+              balanceRepository.insertCustomMission(entity)
               balanceRepository.ensureDailyPlanForToday(report.scores)
+
+              // Los pasos no se piden al crear: si la IA está disponible, se generan solos.
+              if (entity.steps.isBlank()) {
+                StepSuggestionEngine.suggestSteps(
+                  context = context,
+                  title = entity.title,
+                  dimensionTitle = DimensionsProvider.dimensions
+                    .getOrNull(entity.dimensionIndex)?.title ?: "Equilibrio",
+                  durationMinutes = entity.durationMinutes.coerceAtLeast(10)
+                ).getOrNull()?.takeIf { it.isNotEmpty() }?.let { suggested ->
+                  balanceRepository.insertCustomMission(
+                    entity.copy(steps = suggested.joinToString("\n"))
+                  )
+                }
+              }
             }
           }
         }

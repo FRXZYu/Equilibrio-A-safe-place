@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,6 @@ import com.equilibrio.domain.HexagonCalculator
 import com.equilibrio.model.AssessmentReport
 import com.equilibrio.model.BalanceMission
 import com.equilibrio.model.CosmeticCatalog
-import com.equilibrio.model.DimensionsProvider
 import com.equilibrio.model.GamificationStats
 import com.equilibrio.model.MissionsProvider
 import com.equilibrio.model.UserProfile
@@ -125,11 +125,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-
-private data class CalmPhrase(
-  val quote: String,
-  val author: String
-)
 
 private data class HoyDailySlotItem(
   val slotIndex: Int,
@@ -178,14 +173,6 @@ fun HoySection(
   modifier: Modifier = Modifier
 ) {
   val animScale = rememberAnimatorDurationScale()
-  val dimensions = DimensionsProvider.dimensions
-  val chosenFocus = userProfile.chosenFocusDimensions
-
-  val priorityDimIndex = remember(realScores, report.scores, chosenFocus) {
-    HexagonCalculator.findPriorityDimension(realScores, report.scores, chosenFocus)
-  }
-  val priorityDim = dimensions.getOrNull(priorityDimIndex) ?: dimensions.first()
-  val hasRealData = remember(realScoresFloat) { realScoresFloat.values.any { it > 0.05f } }
 
   val safeHarmony = liveHarmonyPercentage.coerceIn(0, 100)
   val animatedHarmony by animateIntAsState(
@@ -232,28 +219,8 @@ fun HoySection(
     if (activeDailySlot == null) emptyList() else pendingDailySlots.filter { it.slotIndex != activeDailySlot.slotIndex }
   }
 
-  var phraseIndex by remember { mutableIntStateOf(0) }
-  var phraseRefreshCount by remember { mutableIntStateOf(0) }
-  val phrases = remember(report.wisdomQuote, report.wisdomAuthor, priorityDim.title) {
-    listOf(
-      CalmPhrase(
-        quote = "Foco sugerido hoy: ${priorityDim.title}. Un paso breve suma a tu hexágono.",
-        author = "Tu equilibrio hoy"
-      ),
-      CalmPhrase(
-        quote = report.wisdomQuote,
-        author = report.wisdomAuthor
-      ),
-      CalmPhrase(
-        quote = "Un paso corto cada día vale más que hacerlo todo de golpe.",
-        author = "Equilibrio"
-      )
-    )
-  }
-  val safePhraseIndex = if (phrases.isNotEmpty()) phraseIndex.mod(phrases.size) else 0
-  val currentPhrase = phrases.getOrElse(safePhraseIndex) {
-    CalmPhrase("Un paso hoy ya cuenta.", "Equilibrio")
-  }
+  // Solo el mensaje del día, sin frases rotando ni ruido alrededor.
+  val dailyMessage = report.wisdomQuote.ifBlank { "Un paso hoy ya cuenta." }
 
   val scrollState = rememberScrollState()
   val heroHazeState = rememberHazeState()
@@ -321,65 +288,6 @@ fun HoySection(
                 .padding(horizontal = 18.dp, vertical = 18.dp),
               horizontalAlignment = Alignment.CenterHorizontally
             ) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                Text(
-                  text = "TU HEXÁGONO",
-                  style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
-                  ),
-                  color = eqColors.textTertiary
-                )
-
-                Row(
-                  horizontalArrangement = Arrangement.spacedBy(12.dp),
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  if (hasRealData) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                      Box(
-                        modifier = Modifier
-                          .width(12.dp)
-                          .height(2.5.dp)
-                          .clip(CircleShape)
-                          .background(eqColors.accentPrimary)
-                      )
-                      Spacer(modifier = Modifier.width(5.dp))
-                      Text(
-                        text = "Real",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = eqColors.textPrimary
-                      )
-                    }
-                  }
-
-                  Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                      repeat(3) {
-                        Box(
-                          modifier = Modifier
-                            .width(4.dp)
-                            .height(2.dp)
-                            .clip(CircleShape)
-                            .background(eqColors.radarLegendDashed)
-                        )
-                      }
-                    }
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                      text = "Base",
-                      style = MaterialTheme.typography.labelSmall,
-                      color = eqColors.textTertiary
-                    )
-                  }
-                }
-              }
-
-              Spacer(modifier = Modifier.height(6.dp))
 
               DualLayerHexagonRadarChart(
                 perceivedScores = report.scores,
@@ -602,20 +510,9 @@ fun HoySection(
           }
         }
 
-        // Frase guía discreta debajo (sin ruido sobre el foco)
+        // Mensaje del día: solo el texto, un poco más grande.
         StaggeredEntrance(index = 2) {
-          CalmPhraseBanner(
-            phrase = currentPhrase,
-            accentColor = eqColors.dimensionColor(priorityDim.index),
-            refreshSpinCount = phraseRefreshCount,
-            animatorScale = animScale,
-            onNextPhrase = {
-              if (phrases.isNotEmpty()) {
-                phraseIndex = (phraseIndex + 1).mod(phrases.size)
-                phraseRefreshCount++
-              }
-            }
-          )
+          DailyMessageBanner(message = dailyMessage)
         }
       }
     }
@@ -706,16 +603,6 @@ fun HoySection(
             color = eqColors.textPrimary,
             modifier = Modifier.testTag("hoy_hero_title")
           )
-          if (chromeAlpha > 0.01f) {
-            Text(
-              text = "Foco en ${priorityDim.title}",
-              style = MaterialTheme.typography.bodyMedium,
-              color = eqColors.textSecondary,
-              modifier = Modifier
-                .graphicsLayer { alpha = chromeAlpha }
-                .testTag("hoy_header_subtitle")
-            )
-          }
         }
 
         // (b) Botón "Reporte" (se desvanece suavemente al colapsar)
@@ -827,28 +714,6 @@ fun HoySection(
                 .clickable(enabled = chromeAlpha > 0.25f, onClick = onOpenFullReport)
                 .testTag("hoy_harmony_hero_card")
             ) {
-              Text(
-                text = "ARMONÍA",
-                style = MaterialTheme.typography.labelSmall.copy(
-                  fontWeight = FontWeight.Bold,
-                  letterSpacing = 1.1.sp
-                ),
-                color = eqColors.textTertiary,
-                modifier = Modifier
-                  .align(Alignment.TopStart)
-                  .padding(start = 16.dp, top = 14.dp)
-              )
-
-              Text(
-                text = if (hasRealData) "Últimos 14 días" else "Tu primera acción",
-                style = MaterialTheme.typography.labelSmall,
-                color = eqColors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                  .align(Alignment.BottomStart)
-                  .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-              )
             }
           }
 
@@ -907,17 +772,6 @@ fun HoySection(
                 .clickable(enabled = chromeAlpha > 0.25f, onClick = onOpenFullReport)
                 .testTag("btn_hoy_streak_exp")
             ) {
-              Text(
-                text = "RACHA",
-                style = MaterialTheme.typography.labelSmall.copy(
-                  fontWeight = FontWeight.Bold,
-                  letterSpacing = 1.1.sp
-                ),
-                color = eqColors.textTertiary,
-                modifier = Modifier
-                  .align(Alignment.BottomStart)
-                  .padding(start = 16.dp, bottom = 12.dp)
-              )
             }
           }
 
@@ -948,16 +802,6 @@ fun HoySection(
               ),
               color = eqColors.textPrimary
             )
-            if (chromeAlpha > 0.01f) {
-              Text(
-                text = "seguidos",
-                style = MaterialTheme.typography.labelMedium,
-                color = eqColors.textSecondary,
-                modifier = Modifier
-                  .padding(top = 2.dp)
-                  .graphicsLayer { alpha = chromeAlpha }
-              )
-            }
           }
         }
       }
@@ -1469,100 +1313,28 @@ private fun CollapsedCompletedMissionRow(
 }
 
 @Composable
-private fun CalmPhraseBanner(
-  phrase: CalmPhrase,
-  accentColor: Color,
-  refreshSpinCount: Int,
-  animatorScale: Float,
-  onNextPhrase: () -> Unit
-) {
+private fun DailyMessageBanner(message: String) {
   val eqColors = MaterialTheme.equilibrioColors
-  val bannerInteraction = rememberBounceInteractionSource()
-  val rotation by animateFloatAsState(
-    targetValue = if (animatorScale > 0f) refreshSpinCount * 180f else 0f,
-    animationSpec = equilibrioSpring(animatorScale, dampingRatio = 0.75f, stiffness = 400f),
-    label = "phrase_refresh_spin"
-  )
-
   Surface(
-    onClick = onNextPhrase,
-    interactionSource = bannerInteraction,
-    shape = RoundedCornerShape(18.dp),
+    shape = RoundedCornerShape(22.dp),
     color = eqColors.surfaceCard,
     border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
     modifier = Modifier
       .fillMaxWidth()
-      .bouncyScale(bannerInteraction, scaleDown = 0.96f)
-      .testTag("btn_hoy_next_phrase")
+      .testTag("hoy_daily_message")
   ) {
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-      verticalAlignment = Alignment.CenterVertically
-    ) {
-      Box(
-        modifier = Modifier
-          .size(30.dp)
-          .clip(CircleShape)
-          .background(accentColor.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center
-      ) {
-        Icon(
-          imageVector = Icons.Outlined.FormatQuote,
-          contentDescription = null,
-          tint = accentColor,
-          modifier = Modifier.size(16.dp)
-        )
-      }
-
-      Spacer(modifier = Modifier.width(10.dp))
-
-      AnimatedContent(
-        targetState = phrase,
-        transitionSpec = {
-          (fadeIn(equilibrioTween(220, animatorScale)) +
-            slideInVertically(equilibrioTween(220, animatorScale)) { it / 3 }) togetherWith
-            (fadeOut(equilibrioTween(150, animatorScale)) +
-              slideOutVertically(equilibrioTween(150, animatorScale)) { -it / 3 })
-        },
-        modifier = Modifier.weight(1f),
-        label = "hoy_phrase_cycle"
-      ) { item ->
-        Column {
-          Text(
-            text = item.quote,
-            style = MaterialTheme.typography.bodyMedium.copy(
-              fontWeight = FontWeight.Medium,
-              fontStyle = FontStyle.Italic
-            ),
-            color = eqColors.textPrimary
-          )
-          Spacer(modifier = Modifier.height(2.dp))
-          Text(
-            text = "${item.author} · Toca para otra",
-            style = MaterialTheme.typography.labelSmall,
-            color = eqColors.textTertiary
-          )
-        }
-      }
-
-      Box(
-        modifier = Modifier
-          .minimumInteractiveComponentSize()
-          .size(36.dp),
-        contentAlignment = Alignment.Center
-      ) {
-        Icon(
-          imageVector = Icons.Filled.Refresh,
-          contentDescription = "Siguiente frase",
-          tint = eqColors.textSecondary,
-          modifier = Modifier
-            .size(16.dp)
-            .graphicsLayer { rotationZ = rotation }
-        )
-      }
-    }
+    Text(
+      text = message,
+      style = MaterialTheme.typography.titleLarge.copy(
+        fontFamily = EditorialSerif,
+        fontWeight = FontWeight.Medium,
+        fontStyle = FontStyle.Italic,
+        lineHeight = 30.sp
+      ),
+      color = eqColors.textPrimary,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp)
+    )
   }
 }
 

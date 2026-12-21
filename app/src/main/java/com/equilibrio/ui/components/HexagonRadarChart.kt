@@ -191,6 +191,7 @@ fun ExpandedHexagonRadarChart(
   previousScores: Map<Int, Int>? = null,
   selectedDimensionIndex: Int?,
   onDimensionSelect: (Int) -> Unit,
+  showDimensionChips: Boolean = true,
   modifier: Modifier = Modifier
 ) {
   val dimensions = DimensionsProvider.dimensions
@@ -499,7 +500,7 @@ fun ExpandedHexagonRadarChart(
       horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
       verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-      dimensions.forEach { dim ->
+      dimensions.take(if (showDimensionChips) dimensions.size else 0).forEach { dim ->
         val isSelected = selectedDimensionIndex == dim.index
         val dimColor = eqColors.dimensionColor(dim.index)
         val score = scores[dim.index] ?: 5

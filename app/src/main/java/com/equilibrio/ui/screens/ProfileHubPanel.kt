@@ -291,7 +291,7 @@ internal fun ProfileHubPanel(
       .fillMaxSize()
       .background(eqColors.canvasBackground)
   ) {
-    val cardWidth = (maxWidth - 32.dp).coerceIn(220.dp, 460.dp)
+    val cardWidth = (maxWidth - 32.dp).coerceIn(220.dp, 320.dp)
     val cardHeight = cardWidth * 1.25f // Relación 4:5 a lo ancho del contenedor
     val expandedTopOffset = 58.dp
     val compactHeroHeight = 64.dp

@@ -345,7 +345,7 @@ fun QuestionnaireScreen(
               }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
               when (curSpec.style) {
@@ -373,7 +373,7 @@ fun QuestionnaireScreen(
               }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
           }
         }
       }
@@ -836,13 +836,17 @@ private fun ScenarioCard(
       .padding(16.dp)
       .testTag("answer_option_${option.score}")
   ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+      modifier = Modifier.fillMaxSize(),
+      verticalArrangement = Arrangement.Center,
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
       if (option.icon != null) {
         Icon(
           imageVector = option.icon,
           contentDescription = null,
           tint = if (selected) accent else eqColors.textSecondary,
-          modifier = Modifier.size(36.dp)
+          modifier = Modifier.size(40.dp)
         )
         Spacer(modifier = Modifier.height(12.dp))
       }
@@ -852,7 +856,8 @@ private fun ScenarioCard(
           fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
           lineHeight = 21.sp
         ),
-        color = if (selected) accent else eqColors.textPrimary
+        color = if (selected) accent else eqColors.textPrimary,
+        textAlign = TextAlign.Center
       )
     }
     Box(modifier = Modifier.align(Alignment.TopEnd)) {

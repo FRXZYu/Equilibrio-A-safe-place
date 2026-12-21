@@ -161,13 +161,13 @@ class WidgetStateCalculatorTest {
       snapshot = snapshot,
       layoutMode = WidgetLayoutMode.EXPANDED_4X2
     )
-    assertEquals(R.layout.widget_equilibrio_4x2, expandedViews.layoutId)
+    assertEquals(R.layout.widget_equilibrio_calendar, expandedViews.layoutId)
 
     val appliedView = expandedViews.apply(context, null)
     val missionsText = appliedView.findViewById<android.widget.TextView>(R.id.widget_missions_text)
-    val streakText = appliedView.findViewById<android.widget.TextView>(R.id.widget_streak_text)
+    val streakBigText = appliedView.findViewById<android.widget.TextView>(R.id.widget_streak_big_text)
     assertEquals("2 de 3 misiones hoy", missionsText.text.toString())
-    assertEquals("4 días", streakText.text.toString())
+    assertEquals("4", streakBigText.text.toString())
 
     // Verify PendingIntent opens MainActivity directly on Hoy tab (index 0)
     appliedView.performClick()
@@ -178,5 +178,39 @@ class WidgetStateCalculatorTest {
     assertEquals(0, startedIntent?.getIntExtra(MainActivity.EXTRA_TARGET_TAB, -1))
     assertEquals(HomeTab.HOY, MainActivity.resolveTargetTabFromIntent(startedIntent))
     assertNotNull(AppWidgetManager.getInstance(context))
+  }
+
+  @Test
+  fun `calendarState maps month days, active days and today flags`() {
+    // 2026-12-01 fue martes: offset desde lunes = 1. Diciembre tiene 31 días.
+    val state = EquilibrioWidgetCalculator.calendarState(
+      activeDates = setOf("2026-12-02", "2026-12-05", "2026-11-30"),
+      todayKey = "2026-12-05",
+      monthLabel = "Diciembre 2026",
+      completedToday = true
+    )
+
+    assertEquals("Diciembre 2026", state.monthLabel)
+    assertEquals(1, state.firstDayOffset)
+    assertEquals(31, state.daysInMonth)
+    assertEquals(setOf(2, 5), state.activeDays)
+    assertEquals(5, state.todayDay)
+    assertTrue(state.hasCompletedToday)
+  }
+
+  @Test
+  fun `calendarState handles february leap year and invalid key`() {
+    val leap = EquilibrioWidgetCalculator.calendarState(
+      activeDates = emptySet(),
+      todayKey = "2028-02-10"
+    )
+    assertEquals(29, leap.daysInMonth)
+
+    val invalid = EquilibrioWidgetCalculator.calendarState(
+      activeDates = emptySet(),
+      todayKey = "no-es-fecha"
+    )
+    assertEquals(30, invalid.daysInMonth)
+    assertEquals(0, invalid.todayDay)
   }
 }

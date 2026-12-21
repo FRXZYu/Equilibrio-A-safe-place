@@ -381,17 +381,8 @@ fun MissionDetailModal(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                val stepsToRender = if (mission.steps.isNotEmpty()) {
-                  mission.steps
-                } else {
-                  listOf(
-                    "Reserva ${mission.durationLabel.lowercase()} con calma.",
-                    mission.description,
-                    "Al terminar, observa cómo se siente tu cuerpo y tu mente."
-                  )
-                }
-
-                stepsToRender.forEachIndexed { idx, stepText ->
+                if (mission.steps.isNotEmpty()) {
+                  mission.steps.forEachIndexed { idx, stepText ->
                   Row(
                     modifier = Modifier
                       .fillMaxWidth()
@@ -419,6 +410,7 @@ fun MissionDetailModal(
                       ),
                       color = eqColors.textPrimary
                     )
+                  }
                   }
                 }
               }
