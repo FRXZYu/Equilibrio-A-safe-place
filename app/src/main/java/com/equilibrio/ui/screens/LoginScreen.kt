@@ -459,6 +459,19 @@ fun LoginScreen(
     }
   }
 
+  // Respiración muy sutil del botón principal (desactivada con movimiento reducido).
+  val breatheTransition = rememberInfiniteTransition(label = "login_breathe")
+  val breatheAnimated by breatheTransition.animateFloat(
+    initialValue = 1f,
+    targetValue = 1.025f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(2200, easing = FastOutSlowInEasing),
+      repeatMode = RepeatMode.Reverse
+    ),
+    label = "login_breathe_scale"
+  )
+  val breatheScale = if (animScale <= 0f) 1f else breatheAnimated
+
   val wavePhase1 = remember { Animatable(0f) }
   val wavePhase2 = remember { Animatable(2.1f) }
   LaunchedEffect(animScale) {
@@ -752,6 +765,10 @@ fun LoginScreen(
                             .fillMaxWidth()
                             .height(56.dp)
                             .minimumInteractiveComponentSize()
+                            .graphicsLayer {
+                              scaleX = breatheScale
+                              scaleY = breatheScale
+                            }
                             .bouncyScale(discoverInteraction, scaleDown = 0.96f)
                             .testTag("login_start_button")
                         ) {
@@ -1525,19 +1542,26 @@ private fun WelcomePhraseCarousel(
     targetState = phraseIndex,
     transitionSpec = {
       val moveSpec = equilibrioSpring<IntOffset>(animScale, dampingRatio = 0.82f, stiffness = 260f)
-      (slideInVertically(initialOffsetY = { it }) { it } + fadeIn(equilibrioTween(260, animScale))) togetherWith
-        (slideOutVertically(targetOffsetY = { -it }) { -it } + fadeOut(equilibrioTween(180, animScale)))
+      (
+        slideInVertically(animationSpec = moveSpec, initialOffsetY = { it }) +
+          fadeIn(equilibrioTween(260, animScale)) +
+          scaleIn(initialScale = 0.94f, animationSpec = equilibrioSpring<Float>(animScale, dampingRatio = 0.8f, stiffness = 320f))
+        ) togetherWith (
+        slideOutVertically(animationSpec = moveSpec, targetOffsetY = { -it }) +
+          fadeOut(equilibrioTween(180, animScale))
+        )
     },
+    contentAlignment = Alignment.Center,
     label = "welcome_phrase_carousel",
-    modifier = modifier
+    modifier = modifier.heightIn(min = 68.dp)
   ) { index ->
     Text(
       text = WelcomePhrases[index % WelcomePhrases.size],
       style = MaterialTheme.typography.headlineSmall.copy(
         fontFamily = EditorialSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.2).sp
       ),
       color = Color(0xFFE9E6DF),
