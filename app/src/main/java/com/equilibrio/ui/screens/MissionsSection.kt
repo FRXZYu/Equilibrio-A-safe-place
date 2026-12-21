@@ -307,7 +307,12 @@ fun MissionsSection(
                 ),
                 trailingIcon = {
                   if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
+                    val clearSearchInteraction = rememberBounceInteractionSource()
+                    IconButton(
+                      onClick = { searchQuery = "" },
+                      interactionSource = clearSearchInteraction,
+                      modifier = Modifier.bouncyScale(clearSearchInteraction, scaleDown = 0.88f)
+                    ) {
                       Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Limpiar búsqueda",
@@ -490,14 +495,17 @@ fun MissionsSection(
                   color = eqColors.textSecondary
                 )
                 Spacer(modifier = Modifier.height(16.dp))
+                val emptyCreateInteraction = rememberBounceInteractionSource()
                 Button(
                   onClick = onOpenCreateMission,
+                  interactionSource = emptyCreateInteraction,
                   shape = RoundedCornerShape(50),
                   colors = ButtonDefaults.buttonColors(
                     containerColor = eqColors.accentPrimary,
                     contentColor = eqColors.onAccentPrimary
                   ),
-                  elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
+                  elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                  modifier = Modifier.bouncyScale(emptyCreateInteraction, scaleDown = 0.96f)
                 ) {
                   Text(
                     text = "Crear mi primera misión",
@@ -844,7 +852,12 @@ fun MissionsSection(
               }
             }
 
-            IconButton(onClick = { selectedDimensionForSheet = null }) {
+            val closeDimSheetInteraction = rememberBounceInteractionSource()
+            IconButton(
+              onClick = { selectedDimensionForSheet = null },
+              interactionSource = closeDimSheetInteraction,
+              modifier = Modifier.bouncyScale(closeDimSheetInteraction, scaleDown = 0.88f)
+            ) {
               Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Cerrar",
@@ -901,10 +914,15 @@ fun MissionsSection(
               style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
               color = eqColors.textPrimary
             )
-            IconButton(onClick = {
-              selectedCollectionTitle = null
-              selectedCollectionMissions = emptyList()
-            }) {
+            val closeCollectionInteraction = rememberBounceInteractionSource()
+            IconButton(
+              modifier = Modifier.bouncyScale(closeCollectionInteraction, scaleDown = 0.88f),
+              interactionSource = closeCollectionInteraction,
+              onClick = {
+                selectedCollectionTitle = null
+                selectedCollectionMissions = emptyList()
+              }
+            ) {
               Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Cerrar",

@@ -36,8 +36,8 @@ import com.equilibrio.domain.WeeklyChallengeProvider
 import com.equilibrio.ui.AppScreenState
 import com.equilibrio.ui.HomeTab
 import com.equilibrio.ui.MainViewModel
-import com.equilibrio.ui.screens.EmailAuthScreen
 import com.equilibrio.ui.screens.LoadingScreen
+import com.equilibrio.ui.screens.LoginFlowMode
 import com.equilibrio.ui.screens.LoginScreen
 import com.equilibrio.ui.screens.MainHomeScreen
 import com.equilibrio.ui.screens.NameInputScreen
@@ -192,14 +192,18 @@ fun EquilibrioApp(
         BackHandler(enabled = !state.isRestoring) {
           viewModel.backFromEmailAuth()
         }
-        EmailAuthScreen(
+        // Pantalla única de acceso: el modo correo es la misma superficie visual
+        // (ola + transiciones), entrando directo en iniciar sesión.
+        LoginScreen(
+          onContinueWithGoogle = { viewModel.onContinueWithEmail() },
+          onEmailAuthSuccess = { viewModel.onContinueWithEmail() },
           onBack = { viewModel.backFromEmailAuth() },
-          onAuthSuccess = { viewModel.onContinueWithEmail() },
           isExternalLoading = state.isRestoring,
           externalError = state.errorMessage,
-          prefilledEmail = state.prefilledEmail,
-          pendingGoogleLink = state.pendingGoogleLink,
-          externalInfoMessage = state.infoMessage
+          initialMode = LoginFlowMode.SignIn,
+          initialEmail = state.prefilledEmail,
+          initialPendingGoogleLink = state.pendingGoogleLink,
+          initialInfoMessage = state.infoMessage
         )
       }
 

@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import com.equilibrio.data.RemoteContentRepository
 import com.equilibrio.domain.DayKey
 import com.equilibrio.model.DimensionsProvider
+import com.equilibrio.ui.components.bouncyScale
+import com.equilibrio.ui.components.rememberBounceInteractionSource
 import com.equilibrio.ui.theme.equilibrioColors
 import kotlinx.coroutines.launch
 
@@ -75,6 +77,9 @@ fun MessagesEditorSheetContent() {
   var challengeStatus by remember { mutableStateOf<String?>(null) }
   var isChallengeError by remember { mutableStateOf(false) }
   var isSavingChallenge by remember { mutableStateOf(false) }
+
+  val publishMessageInteraction = rememberBounceInteractionSource()
+  val publishChallengeInteraction = rememberBounceInteractionSource()
 
   Column(
     modifier = Modifier.testTag("sheet_messages"),
@@ -144,10 +149,12 @@ fun MessagesEditorSheetContent() {
             }
           },
           enabled = !isSavingMessage && (messageTitle.isNotBlank() || messageBody.isNotBlank()),
+          interactionSource = publishMessageInteraction,
           shape = RoundedCornerShape(50),
           elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
           modifier = Modifier
             .fillMaxWidth()
+            .bouncyScale(publishMessageInteraction, scaleDown = 0.96f)
             .testTag("btn_publish_message")
         ) {
           if (isSavingMessage) {
@@ -184,17 +191,20 @@ fun MessagesEditorSheetContent() {
           DimensionsProvider.dimensions.forEach { dim ->
             val selected = challengeDim == dim.index
             val accent = eqColors.dimensionColor(dim.index)
+            val dimChipInteraction = rememberBounceInteractionSource()
             Surface(
               onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 challengeDim = dim.index
               },
+              interactionSource = dimChipInteraction,
               shape = RoundedCornerShape(50),
               color = if (selected) accent.copy(alpha = 0.2f) else eqColors.surfaceVariant,
               border = androidx.compose.foundation.BorderStroke(
                 1.dp,
                 if (selected) accent else Color.Transparent
-              )
+              ),
+              modifier = Modifier.bouncyScale(dimChipInteraction, scaleDown = 0.94f)
             ) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -251,13 +261,16 @@ fun MessagesEditorSheetContent() {
         ) {
           listOf(5, 10, 15, 30, 45, 60).forEach { minutes ->
             val selected = challengeMinutes == minutes
+            val minuteChipInteraction = rememberBounceInteractionSource()
             Surface(
               onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 challengeMinutes = minutes
               },
+              interactionSource = minuteChipInteraction,
               shape = RoundedCornerShape(50),
-              color = if (selected) eqColors.accentPrimary else eqColors.surfaceVariant
+              color = if (selected) eqColors.accentPrimary else eqColors.surfaceVariant,
+              modifier = Modifier.bouncyScale(minuteChipInteraction, scaleDown = 0.94f)
             ) {
               Text(
                 text = "$minutes min",
@@ -293,10 +306,12 @@ fun MessagesEditorSheetContent() {
             }
           },
           enabled = !isSavingChallenge && challengeTitle.isNotBlank(),
+          interactionSource = publishChallengeInteraction,
           shape = RoundedCornerShape(50),
           elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
           modifier = Modifier
             .fillMaxWidth()
+            .bouncyScale(publishChallengeInteraction, scaleDown = 0.96f)
             .testTag("btn_publish_weekly")
         ) {
           if (isSavingChallenge) {

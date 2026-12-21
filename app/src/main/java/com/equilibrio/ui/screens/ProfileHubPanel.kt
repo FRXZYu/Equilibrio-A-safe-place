@@ -415,7 +415,9 @@ internal fun ProfileHubPanel(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
               ) {
+                val hubGoogleInteraction = rememberBounceInteractionSource()
                 Button(
+                  interactionSource = hubGoogleInteraction,
                   onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onConnectCloud(false)
@@ -429,11 +431,14 @@ internal fun ProfileHubPanel(
                   modifier = Modifier
                     .weight(1f)
                     .minimumInteractiveComponentSize()
+                    .bouncyScale(hubGoogleInteraction, scaleDown = 0.96f)
                     .testTag("btn_hub_connect_google")
                 ) {
                   Text("Google", fontWeight = FontWeight.Bold)
                 }
+                val hubEmailInteraction = rememberBounceInteractionSource()
                 Button(
+                  interactionSource = hubEmailInteraction,
                   onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onConnectCloud(true)
@@ -447,6 +452,7 @@ internal fun ProfileHubPanel(
                   modifier = Modifier
                     .weight(1f)
                     .minimumInteractiveComponentSize()
+                    .bouncyScale(hubEmailInteraction, scaleDown = 0.96f)
                     .testTag("btn_hub_connect_email")
                 ) {
                   Text("Correo", fontWeight = FontWeight.SemiBold)
@@ -551,11 +557,14 @@ internal fun ProfileHubPanel(
             horizontalAlignment = Alignment.CenterHorizontally
           ) {
             if (onSignOut != null) {
+              val signOutInteraction = rememberBounceInteractionSource()
               TextButton(
+                interactionSource = signOutInteraction,
                 onClick = { showSignOutConfirm = true },
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 modifier = Modifier
                   .minimumInteractiveComponentSize()
+                  .bouncyScale(signOutInteraction, scaleDown = 0.96f)
                   .testTag("btn_sign_out")
               ) {
                 Text(
@@ -567,11 +576,14 @@ internal fun ProfileHubPanel(
             }
 
             if (onDeleteAccount != null) {
+              val deleteAccountInteraction = rememberBounceInteractionSource()
               TextButton(
+                interactionSource = deleteAccountInteraction,
                 onClick = { showDeleteConfirm = true },
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 modifier = Modifier
                   .minimumInteractiveComponentSize()
+                  .bouncyScale(deleteAccountInteraction, scaleDown = 0.96f)
                   .testTag("btn_delete_account")
               ) {
                 Text(
@@ -589,16 +601,25 @@ internal fun ProfileHubPanel(
               title = { Text("¿Cerrar sesión?", style = MaterialTheme.typography.titleLarge) },
               text = { Text("Tu progreso local se limpiará de este dispositivo. Podrás recuperarlo al volver a iniciar sesión.") },
               confirmButton = {
+                val confirmSignOutInteraction = rememberBounceInteractionSource()
                 TextButton(
                   onClick = {
                     showSignOutConfirm = false
                     onSignOut()
                   },
-                  modifier = Modifier.testTag("btn_confirm_sign_out")
+                  interactionSource = confirmSignOutInteraction,
+                  modifier = Modifier
+                    .bouncyScale(confirmSignOutInteraction, scaleDown = 0.96f)
+                    .testTag("btn_confirm_sign_out")
                 ) { Text("Cerrar sesión") }
               },
               dismissButton = {
-                TextButton(onClick = { showSignOutConfirm = false }) { Text("Cancelar") }
+                val cancelSignOutInteraction = rememberBounceInteractionSource()
+                TextButton(
+                  onClick = { showSignOutConfirm = false },
+                  interactionSource = cancelSignOutInteraction,
+                  modifier = Modifier.bouncyScale(cancelSignOutInteraction, scaleDown = 0.96f)
+                ) { Text("Cancelar") }
               }
             )
           }
@@ -609,18 +630,27 @@ internal fun ProfileHubPanel(
               title = { Text("¿Eliminar cuenta y datos?", style = MaterialTheme.typography.titleLarge) },
               text = { Text("Se borrarán tu cuenta, tus misiones, tu historial y tu respaldo en la nube. Esta acción no se puede deshacer.") },
               confirmButton = {
+                val confirmDeleteInteraction = rememberBounceInteractionSource()
                 TextButton(
                   onClick = {
                     showDeleteConfirm = false
                     onDeleteAccount()
                   },
-                  modifier = Modifier.testTag("btn_confirm_delete_account")
+                  interactionSource = confirmDeleteInteraction,
+                  modifier = Modifier
+                    .bouncyScale(confirmDeleteInteraction, scaleDown = 0.96f)
+                    .testTag("btn_confirm_delete_account")
                 ) {
                   Text("Sí, eliminar", color = eqColors.alertText)
                 }
               },
               dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
+                val cancelDeleteInteraction = rememberBounceInteractionSource()
+                TextButton(
+                  onClick = { showDeleteConfirm = false },
+                  interactionSource = cancelDeleteInteraction,
+                  modifier = Modifier.bouncyScale(cancelDeleteInteraction, scaleDown = 0.96f)
+                ) { Text("Cancelar") }
               }
             )
           }
@@ -712,7 +742,7 @@ internal fun ProfileHubPanel(
             equilibrioSpring(animScale, dampingRatio = 0.88f, stiffness = 420f)
           },
           resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.FillWidth,
             alignment = BiasAlignment(0f, -0.35f)
           ),
           clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp))
@@ -777,7 +807,7 @@ internal fun ProfileHubPanel(
           AsyncImage(
             model = heroImageModel,
             contentDescription = "Foto de perfil",
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.FillWidth,
             alignment = BiasAlignment(0f, -0.35f),
             onError = { imageLoadFailed = true },
             modifier = Modifier
@@ -1025,11 +1055,16 @@ internal fun ProfileHubPanel(
           .width(64.dp),
         contentAlignment = Alignment.Center
       ) {
+        val collapsedAvatarInteraction = rememberBounceInteractionSource()
         Box(
           modifier = Modifier
             .size(48.dp)
+            .bouncyScale(collapsedAvatarInteraction, scaleDown = 0.94f)
             .clip(CircleShape)
-            .clickable {
+            .clickable(
+              interactionSource = collapsedAvatarInteraction,
+              indication = null
+            ) {
               scope.launch { scrollState.animateScrollTo(0) }
             }
             .testTag("btn_profile_collapsed_avatar")

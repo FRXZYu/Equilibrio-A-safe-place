@@ -96,7 +96,14 @@ fun DimensionDetailDialog(
           )
         }
 
-        IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+        val closeInteraction = rememberBounceInteractionSource()
+        IconButton(
+          onClick = onDismiss,
+          interactionSource = closeInteraction,
+          modifier = Modifier
+            .size(40.dp)
+            .bouncyScale(closeInteraction, scaleDown = 0.88f)
+        ) {
           Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = eqColors.textSecondary)
         }
       }

@@ -14,6 +14,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -130,31 +132,52 @@ fun StaggeredEntrance(
 }
 
 /**
- * Aplica escala táctil con spring(0.75, 400) respetando Animator Duration Scale.
+ * Microanimación táctil compartida por toda la app:
+ * - al presionar: escala sutil hacia abajo + elevación de 1.5dp,
+ * - al soltar: rebote spring con overshoot leve (damping 0.72),
+ * - hover/foco (teclado o ratón): crecimiento mínimo de 1.5%.
+ * Respeta Animator Duration Scale (con 0 no anima nada).
  */
 fun Modifier.bouncyScale(
   interactionSource: InteractionSource,
   scaleDown: Float = 0.96f,
-  dampingRatio: Float = 0.75f,
-  stiffness: Float = 400f
+  dampingRatio: Float = 0.72f,
+  stiffness: Float = 430f
 ): Modifier = composed {
   val isPressed by interactionSource.collectIsPressedAsState()
+  val isHovered by interactionSource.collectIsHoveredAsState()
+  val isFocused by interactionSource.collectIsFocusedAsState()
   val animScale = rememberAnimatorDurationScale()
+  val liftPx = with(LocalDensity.current) { 1.5.dp.toPx() }
 
+  val targetScale = when {
+    isPressed && animScale > 0f -> scaleDown
+    isHovered && animScale > 0f -> 1.015f
+    isFocused && animScale > 0f -> 1.008f
+    else -> 1f
+  }
   val scale by animateFloatAsState(
-    targetValue = if (isPressed && animScale > 0f) scaleDown else 1f,
+    targetValue = targetScale,
     animationSpec = equilibrioSpring(animScale, dampingRatio = dampingRatio, stiffness = stiffness),
     label = "bouncy_scale_shared"
+  )
+  val pressProgress by animateFloatAsState(
+    targetValue = if (isPressed && animScale > 0f) 1f else 0f,
+    animationSpec = equilibrioSpring(animScale, dampingRatio = dampingRatio, stiffness = stiffness),
+    label = "bouncy_lift_shared"
   )
 
   this.graphicsLayer {
     scaleX = scale
     scaleY = scale
+    translationY = -pressProgress * liftPx
   }
 }
 
 /**
- * Modificador táctil con animación spring(0.75, 400) para tarjetas sin onClick propio.
+ * Modificador táctil para elementos sin onClick propio (chips, opciones, filas):
+ * misma microanimación que [bouncyScale] — presiona con escala + elevación y
+ * rebota con spring al soltar.
  */
 fun Modifier.bouncyClick(
   scaleDown: Float = 0.96f,
@@ -162,17 +185,32 @@ fun Modifier.bouncyClick(
 ): Modifier = composed {
   val interactionSource = remember { MutableInteractionSource() }
   val isPressed by interactionSource.collectIsPressedAsState()
+  val isHovered by interactionSource.collectIsHoveredAsState()
+  val isFocused by interactionSource.collectIsFocusedAsState()
   val animScale = rememberAnimatorDurationScale()
+  val liftPx = with(LocalDensity.current) { 1.5.dp.toPx() }
 
+  val targetScale = when {
+    isPressed && animScale > 0f -> scaleDown
+    isHovered && animScale > 0f -> 1.015f
+    isFocused && animScale > 0f -> 1.008f
+    else -> 1f
+  }
   val scale by animateFloatAsState(
-    targetValue = if (isPressed && animScale > 0f) scaleDown else 1f,
-    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.75f, stiffness = 400f),
+    targetValue = targetScale,
+    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.72f, stiffness = 430f),
     label = "bouncy_scale"
+  )
+  val pressProgress by animateFloatAsState(
+    targetValue = if (isPressed && animScale > 0f) 1f else 0f,
+    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.72f, stiffness = 430f),
+    label = "bouncy_lift"
   )
 
   val baseModifier = this.graphicsLayer {
     scaleX = scale
     scaleY = scale
+    translationY = -pressProgress * liftPx
   }
 
   if (onClick != null) {

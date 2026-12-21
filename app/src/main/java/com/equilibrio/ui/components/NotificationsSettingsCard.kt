@@ -508,8 +508,11 @@ private fun ReminderTimePickerDialog(
       }
     },
     confirmButton = {
+      val timeConfirmInteraction = rememberBounceInteractionSource()
       Button(
         onClick = { onConfirm(timeState.hour, timeState.minute) },
+        interactionSource = timeConfirmInteraction,
+        modifier = Modifier.bouncyScale(timeConfirmInteraction, scaleDown = 0.96f),
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
           containerColor = eqColors.ctaPill,
@@ -521,7 +524,12 @@ private fun ReminderTimePickerDialog(
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      val timeCancelInteraction = rememberBounceInteractionSource()
+      TextButton(
+        onClick = onDismiss,
+        interactionSource = timeCancelInteraction,
+        modifier = Modifier.bouncyScale(timeCancelInteraction, scaleDown = 0.96f)
+      ) {
         Text("Cancelar", color = eqColors.textSecondary)
       }
     }

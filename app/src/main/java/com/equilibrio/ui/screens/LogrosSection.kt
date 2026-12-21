@@ -558,12 +558,16 @@ fun LogrosSection(
               animationSpec = equilibrioTween(500, animScale),
               label = "next_badge_progress"
             )
+            val nextBadgeInteraction = rememberBounceInteractionSource()
             Surface(
               onClick = { selectedBadgeForSheet = nextBadge },
+              interactionSource = nextBadgeInteraction,
               shape = RoundedCornerShape(20.dp),
               color = eqColors.surfaceCard,
               border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
-              modifier = Modifier.fillMaxWidth()
+              modifier = Modifier
+                .fillMaxWidth()
+                .bouncyScale(nextBadgeInteraction, scaleDown = 0.98f)
             ) {
             Column(modifier = Modifier.padding(14.dp)) {
               Row(
@@ -861,7 +865,12 @@ fun LogrosSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
           ) {
-            IconButton(onClick = { selectedBadgeForSheet = null }) {
+            val closeBadgeInteraction = rememberBounceInteractionSource()
+            IconButton(
+              onClick = { selectedBadgeForSheet = null },
+              interactionSource = closeBadgeInteraction,
+              modifier = Modifier.bouncyScale(closeBadgeInteraction, scaleDown = 0.88f)
+            ) {
               Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Cerrar",

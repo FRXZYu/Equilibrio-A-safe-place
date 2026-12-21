@@ -3,10 +3,13 @@ package com.equilibrio.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,9 +69,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -77,7 +83,11 @@ import com.equilibrio.domain.HelpfulnessRating
 import com.equilibrio.model.BalanceMission
 import com.equilibrio.model.DimensionsProvider
 import com.equilibrio.model.GamificationStats
+import com.equilibrio.ui.components.StaggeredEntrance
+import com.equilibrio.ui.components.bouncyClick
 import com.equilibrio.ui.components.bouncyScale
+import com.equilibrio.ui.components.equilibrioSpring
+import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
 import com.equilibrio.ui.theme.equilibrioColors
 
@@ -102,11 +112,24 @@ fun MissionDetailModal(
 ) {
   val eqColors = MaterialTheme.equilibrioColors
   val accentColor = eqColors.dimensionColor(mission.dimensionIndex)
+  val animScale = rememberAnimatorDurationScale()
+  val density = LocalDensity.current
+  val dialogEnterOffsetPx = with(density) { 14.dp.toPx() }
 
   var isCompletedNow by remember(mission.id, mission.isCompleted) { mutableStateOf(mission.isCompleted) }
   var selectedRating by remember(mission.id, mission.helpfulRating) { mutableStateOf(mission.helpfulRating) }
   var reflectionNote by remember(mission.id, mission.reflectionNote) { mutableStateOf(mission.reflectionNote) }
   var isActionInFlight by remember(mission.id) { mutableStateOf(false) }
+  var checkedSteps by remember(mission.id) { mutableStateOf(emptySet<Int>()) }
+
+  // Entrada del diálogo misión con spring (escala + fade + subida suave)
+  var dialogEntered by remember(mission.id) { mutableStateOf(animScale <= 0f) }
+  LaunchedEffect(mission.id) { dialogEntered = true }
+  val dialogProgress by animateFloatAsState(
+    targetValue = if (dialogEntered) 1f else 0f,
+    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.78f, stiffness = 380f),
+    label = "mission_dialog_enter"
+  )
   LaunchedEffect(mission.id, mission.isCompleted) {
     isActionInFlight = false
   }
@@ -130,6 +153,13 @@ fun MissionDetailModal(
           .fillMaxWidth()
           .widthIn(max = 540.dp)
           .heightIn(max = 740.dp)
+          .graphicsLayer {
+            val enterScale = 0.94f + 0.06f * dialogProgress
+            scaleX = enterScale
+            scaleY = enterScale
+            alpha = dialogProgress.coerceIn(0f, 1f)
+            translationY = (1f - dialogProgress) * dialogEnterOffsetPx
+          }
           .testTag("mission_detail_modal")
       ) {
         Column(
@@ -228,20 +258,24 @@ fun MissionDetailModal(
               .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
           ) {
-            Text(
-              text = mission.title,
-              style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                lineHeight = 26.sp
-              ),
-              color = eqColors.textPrimary
-            )
+            StaggeredEntrance(index = 0) {
+              Text(
+                text = mission.title,
+                style = MaterialTheme.typography.titleLarge.copy(
+                  fontWeight = FontWeight.Bold,
+                  lineHeight = 26.sp
+                ),
+                color = eqColors.textPrimary
+              )
+            }
 
-            Text(
-              text = mission.description,
-              style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
-              color = eqColors.textSecondary
-            )
+            StaggeredEntrance(index = 1) {
+              Text(
+                text = mission.description,
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
+                color = eqColors.textSecondary
+              )
+            }
 
             // Duración, EXP y frecuencia
             FlowRow(
@@ -383,9 +417,33 @@ fun MissionDetailModal(
 
                 if (mission.steps.isNotEmpty()) {
                   mission.steps.forEachIndexed { idx, stepText ->
+                  val isStepDone = idx in checkedSteps
+                  val stepCircleScale by animateFloatAsState(
+                    targetValue = if (isStepDone) 1.14f else 1f,
+                    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.65f, stiffness = 420f),
+                    label = "step_done_scale_$idx"
+                  )
+                  val stepCircleBg by animateColorAsState(
+                    targetValue = if (isStepDone) accentColor else accentColor.copy(alpha = 0.14f),
+                    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f),
+                    label = "step_circle_bg_$idx"
+                  )
+                  val stepNumberTint by animateColorAsState(
+                    targetValue = if (isStepDone) eqColors.onAccentPrimary else accentColor,
+                    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f),
+                    label = "step_number_tint_$idx"
+                  )
+                  val stepTextTint by animateColorAsState(
+                    targetValue = if (isStepDone) eqColors.textTertiary else eqColors.textPrimary,
+                    animationSpec = equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f),
+                    label = "step_text_tint_$idx"
+                  )
                   Row(
                     modifier = Modifier
                       .fillMaxWidth()
+                      .bouncyClick(scaleDown = 0.98f) {
+                        if (isStepDone) checkedSteps = checkedSteps - idx else checkedSteps = checkedSteps + idx
+                      }
                       .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.Top
                   ) {
@@ -393,22 +451,27 @@ fun MissionDetailModal(
                       modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(accentColor.copy(alpha = 0.14f)),
+                        .graphicsLayer {
+                          scaleX = stepCircleScale
+                          scaleY = stepCircleScale
+                        }
+                        .background(stepCircleBg),
                       contentAlignment = Alignment.Center
                     ) {
                       Text(
                         text = "${idx + 1}",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor
+                        color = stepNumberTint
                       )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                       text = stepText,
                       style = MaterialTheme.typography.bodyMedium.copy(
-                        lineHeight = 20.sp
+                        lineHeight = 20.sp,
+                        textDecoration = if (isStepDone) TextDecoration.LineThrough else TextDecoration.None
                       ),
-                      color = eqColors.textPrimary
+                      color = stepTextTint
                     )
                   }
                   }
@@ -454,8 +517,18 @@ fun MissionDetailModal(
             // Revisión amable posterior: "¿Te sirvió esta acción?"
             AnimatedVisibility(
               visible = isCompletedNow,
-              enter = fadeIn() + expandVertically(),
-              exit = fadeOut() + shrinkVertically()
+              enter = fadeIn(equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f)) +
+                expandVertically(equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f)) +
+                scaleIn(
+                  initialScale = 0.97f,
+                  animationSpec = equilibrioSpring(animScale, dampingRatio = 0.75f, stiffness = 400f)
+                ),
+              exit = fadeOut(equilibrioSpring(animScale, dampingRatio = 0.85f, stiffness = 420f)) +
+                shrinkVertically(equilibrioSpring(animScale, dampingRatio = 0.85f, stiffness = 420f)) +
+                scaleOut(
+                  targetScale = 0.98f,
+                  animationSpec = equilibrioSpring(animScale, dampingRatio = 0.85f, stiffness = 420f)
+                )
             ) {
               Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -609,6 +682,11 @@ fun MissionDetailModal(
               }
 
               val saveInteraction = rememberBounceInteractionSource()
+              val bookmarkScale by animateFloatAsState(
+                targetValue = if (mission.isSavedForLater) 1.18f else 1f,
+                animationSpec = equilibrioSpring(animScale, dampingRatio = 0.65f, stiffness = 420f),
+                label = "bookmark_pop"
+              )
               Button(
                 onClick = {
                   if (isActionInFlight) return@Button
@@ -632,7 +710,12 @@ fun MissionDetailModal(
                 Icon(
                   imageVector = if (mission.isSavedForLater) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                   contentDescription = null,
-                  modifier = Modifier.size(18.dp),
+                  modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer {
+                      scaleX = bookmarkScale
+                      scaleY = bookmarkScale
+                    },
                   tint = eqColors.accentText
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -644,6 +727,11 @@ fun MissionDetailModal(
 
               if (mission.isHabit && onTogglePauseToday != null) {
                 val pauseInteraction = rememberBounceInteractionSource()
+                val pauseIconScale by animateFloatAsState(
+                  targetValue = if (isPausedToday) 1.15f else 1f,
+                  animationSpec = equilibrioSpring(animScale, dampingRatio = 0.65f, stiffness = 420f),
+                  label = "pause_icon_pop"
+                )
                 Button(
                   onClick = {
                     if (isActionInFlight) return@Button
@@ -671,7 +759,12 @@ fun MissionDetailModal(
                   Icon(
                     imageVector = if (isPausedToday) Icons.Filled.PlayArrow else Icons.Outlined.PauseCircleOutline,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                      .size(18.dp)
+                      .graphicsLayer {
+                        scaleX = pauseIconScale
+                        scaleY = pauseIconScale
+                      },
                     tint = eqColors.accentText
                   )
                   Spacer(modifier = Modifier.width(8.dp))
@@ -687,6 +780,7 @@ fun MissionDetailModal(
               }
 
               if (!isOffDayHabit && onSwitchToTwoMinute != null) {
+                val twoMinuteInteraction = rememberBounceInteractionSource()
                 TextButton(
                   onClick = {
                     if (!isActionInFlight) {
@@ -695,9 +789,11 @@ fun MissionDetailModal(
                     }
                   },
                   enabled = !isActionInFlight,
+                  interactionSource = twoMinuteInteraction,
                   modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .minimumInteractiveComponentSize()
+                    .bouncyScale(twoMinuteInteraction, scaleDown = 0.96f)
                     .testTag("btn_two_minute_mission_detail")
                 ) {
                   Icon(
@@ -793,6 +889,24 @@ private fun HelpfulnessOptionChip(
     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     label = "help_chip_bg_$label"
   )
+  val contentScale by animateFloatAsState(
+    targetValue = if (selected) 1.08f else 1f,
+    animationSpec = spring(
+      dampingRatio = Spring.DampingRatioMediumBouncy,
+      stiffness = Spring.StiffnessMediumLow
+    ),
+    label = "help_chip_scale_$label"
+  )
+  val iconTint by animateColorAsState(
+    targetValue = if (selected) selectedColor else eqColors.textSecondary,
+    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+    label = "help_chip_icon_$label"
+  )
+  val textTint by animateColorAsState(
+    targetValue = if (selected) selectedColor else eqColors.textPrimary,
+    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+    label = "help_chip_text_$label"
+  )
 
   Surface(
     onClick = onClick,
@@ -805,14 +919,19 @@ private fun HelpfulnessOptionChip(
       .bouncyScale(interaction, scaleDown = 0.96f)
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 6.dp),
+      modifier = Modifier
+        .graphicsLayer {
+          scaleX = contentScale
+          scaleY = contentScale
+        }
+        .padding(horizontal = 6.dp),
       horizontalArrangement = Arrangement.Center,
       verticalAlignment = Alignment.CenterVertically
     ) {
       Icon(
         imageVector = icon,
         contentDescription = null,
-        tint = if (selected) selectedColor else eqColors.textSecondary,
+        tint = iconTint,
         modifier = Modifier.size(15.dp)
       )
       Spacer(modifier = Modifier.width(4.dp))
@@ -821,7 +940,7 @@ private fun HelpfulnessOptionChip(
         style = MaterialTheme.typography.labelSmall.copy(
           fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         ),
-        color = if (selected) selectedColor else eqColors.textPrimary,
+        color = textTint,
         maxLines = 1
       )
     }

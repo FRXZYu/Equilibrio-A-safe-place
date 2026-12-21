@@ -55,6 +55,7 @@ fun WeeklyChallengeCard(
   val accentColor = eqColors.dimensionColor(challenge.dimensionIndex)
   val acceptInteraction = rememberBounceInteractionSource()
   val detailsInteraction = rememberBounceInteractionSource()
+  val cardInteraction = rememberBounceInteractionSource()
 
   val cardBg by animateColorAsState(
     targetValue = if (isCompleted) eqColors.completedCard else eqColors.surfaceCard,
@@ -64,11 +65,13 @@ fun WeeklyChallengeCard(
 
   Surface(
     onClick = onViewDetails,
+    interactionSource = cardInteraction,
     shape = RoundedCornerShape(20.dp),
     color = cardBg,
     border = BorderStroke(0.8.dp, if (isCompleted) eqColors.completedBorder else eqColors.hairlineBorder),
     modifier = modifier
       .fillMaxWidth()
+      .bouncyScale(cardInteraction, scaleDown = 0.99f)
       .testTag("weekly_challenge_card")
   ) {
     Column(

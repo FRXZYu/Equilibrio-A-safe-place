@@ -569,21 +569,46 @@ fun HoySection(
         val contentWidthDp = maxWidth
         val halfCardWidth = ((contentWidthDp - 10.dp) / 2f).coerceAtLeast(120.dp)
 
+        // Alineación del hero (misma animación, geometría ordenada):
+        // - Expandido: el contenido de cada tarjeta va CENTRADO verticalmente
+        //   dentro de su tarjeta de 104dp (centro local = 52dp, hero Y = 136dp).
+        // - Colapsado: ambos centros aterrizan en la MISMA línea central de la
+        //   barra superior (29dp), alineados con Reporte y el avatar.
+        // La escala se aplica desde el origen (0,0) de cada caja, por eso el
+        // desplazamiento final se calcula como destino - escala * centro local.
+        val harmonyScaleEnd = 0.52f
+        val streakScaleEnd = 0.90f
+        val metricCenterLocalY = 52.dp
+        val compactMetricCenterY = 29.dp
+
         val harmonyX = with(density) {
-          lerp(0f, 92.dp.toPx() - 16.dp.toPx() * 0.52f, p)
+          lerp(0f, 92.dp.toPx() - 16.dp.toPx() * harmonyScaleEnd, p)
         }
         val harmonyY = with(density) {
-          lerp(84.dp.toPx(), 16.dp.toPx() - 32.dp.toPx() * 0.52f, p)
+          lerp(
+            84.dp.toPx(),
+            compactMetricCenterY.toPx() - metricCenterLocalY.toPx() * harmonyScaleEnd,
+            p
+          )
         }
-        val harmonyScale = lerp(1f, 0.52f, p)
+        val harmonyScale = lerp(1f, harmonyScaleEnd, p)
 
         val streakX = with(density) {
-          lerp((halfCardWidth + 10.dp).toPx(), 154.dp.toPx() - 16.dp.toPx() * 0.90f, p)
+          lerp((halfCardWidth + 10.dp).toPx(), 150.dp.toPx() - 16.dp.toPx() * streakScaleEnd, p)
         }
         val streakY = with(density) {
-          lerp(84.dp.toPx(), 18.dp.toPx() - 16.dp.toPx() * 0.90f, p)
+          lerp(
+            84.dp.toPx(),
+            compactMetricCenterY.toPx() - metricCenterLocalY.toPx() * streakScaleEnd,
+            p
+          )
         }
-        val streakScale = lerp(1f, 0.90f, p)
+        val streakScale = lerp(1f, streakScaleEnd, p)
+
+        val harmonyCardInteraction = rememberBounceInteractionSource()
+        val harmonyContentInteraction = rememberBounceInteractionSource()
+        val streakCardInteraction = rememberBounceInteractionSource()
+        val streakContentInteraction = rememberBounceInteractionSource()
 
         // (a) Título "Hoy" + subtítulo (un solo elemento)
         Column(
@@ -708,10 +733,16 @@ fun HoySection(
               modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer { alpha = chromeAlpha }
+                .bouncyScale(harmonyCardInteraction, scaleDown = 0.985f)
                 .clip(RoundedCornerShape(24.dp))
                 .background(eqColors.surfaceCard)
                 .border(0.8.dp, eqColors.hairlineBorder, RoundedCornerShape(24.dp))
-                .clickable(enabled = chromeAlpha > 0.25f, onClick = onOpenFullReport)
+                .clickable(
+                  interactionSource = harmonyCardInteraction,
+                  indication = null,
+                  enabled = chromeAlpha > 0.25f,
+                  onClick = onOpenFullReport
+                )
                 .testTag("hoy_harmony_hero_card")
             ) {
             }
@@ -720,13 +751,14 @@ fun HoySection(
           Row(
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier
-              .align(Alignment.TopStart)
-              .offset(x = 16.dp, y = 30.dp)
+              .align(Alignment.CenterStart)
+              .padding(start = 16.dp)
               .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = harmonyContentInteraction,
                 indication = null,
                 onClick = onOpenFullReport
               )
+              .bouncyScale(harmonyContentInteraction, scaleDown = 0.97f)
               .testTag("hoy_hero_harmony")
           ) {
             Text(
@@ -734,15 +766,19 @@ fun HoySection(
               style = MaterialTheme.typography.displayLarge.copy(
                 fontFamily = EditorialSerif,
                 fontSize = 38.sp,
+                lineHeight = 40.sp,
                 fontFeatureSettings = "tnum"
               ),
               color = eqColors.textPrimary
             )
             Text(
               text = "%",
-              style = MaterialTheme.typography.titleLarge.copy(fontFamily = EditorialSerif),
+              style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = EditorialSerif,
+                lineHeight = 24.sp
+              ),
               color = eqColors.accentText,
-              modifier = Modifier.padding(start = 2.dp, bottom = 5.dp)
+              modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)
             )
           }
         }
@@ -766,10 +802,16 @@ fun HoySection(
               modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer { alpha = chromeAlpha }
+                .bouncyScale(streakCardInteraction, scaleDown = 0.985f)
                 .clip(RoundedCornerShape(24.dp))
                 .background(eqColors.surfaceCard)
                 .border(0.8.dp, eqColors.hairlineBorder, RoundedCornerShape(24.dp))
-                .clickable(enabled = chromeAlpha > 0.25f, onClick = onOpenFullReport)
+                .clickable(
+                  interactionSource = streakCardInteraction,
+                  indication = null,
+                  enabled = chromeAlpha > 0.25f,
+                  onClick = onOpenFullReport
+                )
                 .testTag("btn_hoy_streak_exp")
             ) {
             }
@@ -779,13 +821,14 @@ fun HoySection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
-              .align(Alignment.TopStart)
-              .offset(x = 16.dp, y = 24.dp)
+              .align(Alignment.CenterStart)
+              .padding(start = 16.dp)
               .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = streakContentInteraction,
                 indication = null,
                 onClick = onOpenFullReport
               )
+              .bouncyScale(streakContentInteraction, scaleDown = 0.97f)
               .testTag("hoy_hero_streak")
           ) {
             Icon(

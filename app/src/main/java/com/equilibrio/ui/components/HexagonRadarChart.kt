@@ -95,12 +95,18 @@ fun CompactHexagonProgress(
   }
 
   val eqColors = MaterialTheme.equilibrioColors
+  val hexagonTapInteraction = rememberBounceInteractionSource()
   Box(
     modifier = modifier
       .size(sizeDp)
+      .bouncyScale(hexagonTapInteraction, scaleDown = 0.97f)
       .clip(RoundedCornerShape(18.dp))
       .background(eqColors.surfaceCard)
-      .clickable(enabled = onClick != null) { onClick?.invoke() }
+      .clickable(
+        interactionSource = hexagonTapInteraction,
+        indication = null,
+        enabled = onClick != null
+      ) { onClick?.invoke() }
       .padding(8.dp),
     contentAlignment = Alignment.Center
   ) {

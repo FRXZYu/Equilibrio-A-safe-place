@@ -8,6 +8,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -630,11 +631,19 @@ fun MainHomeScreen(
         targetState = currentTab,
         contentKey = { tab -> tab },
         transitionSpec = {
-          val forward = targetState >= initialState
-          val slideSpec = equilibrioTween<IntOffset>(
-            durationMillis = 280,
+          // Dirección según la posición del botón en la barra inferior:
+          // - destino a la DERECHA (índice mayor): la pantalla nueva entra
+          //   desde la derecha y la anterior sale por la izquierda.
+          // - destino a la IZQUIERDA (índice menor): entra desde la izquierda
+          //   y la anterior sale por la derecha.
+          // El recorrido crece con la distancia entre destinos (1..3 pasos).
+          val goingRight = targetState > initialState
+          val stepDistance = kotlin.math.abs(targetState - initialState).coerceIn(1, 3)
+          val travelFraction = (0.22f + 0.09f * stepDistance).coerceAtMost(0.48f)
+          val slideSpec = equilibrioSpring<IntOffset>(
             animatorScale = animScale,
-            easing = FastOutSlowInEasing
+            dampingRatio = 0.86f,
+            stiffness = 360f
           )
           val enterFadeSpec = equilibrioTween<Float>(
             durationMillis = 190,
@@ -647,12 +656,12 @@ fun MainHomeScreen(
             easing = FastOutSlowInEasing
           )
           val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth ->
-            val travel = (fullWidth * 0.35f).toInt().coerceAtLeast(1)
-            if (forward) -travel else travel
+            val travel = (fullWidth * travelFraction).toInt().coerceAtLeast(1)
+            if (goingRight) travel else -travel
           } + fadeIn(animationSpec = enterFadeSpec)
           val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth ->
-            val travel = (fullWidth * 0.35f).toInt().coerceAtLeast(1)
-            if (forward) -travel else travel
+            val travel = (fullWidth * travelFraction).toInt().coerceAtLeast(1)
+            if (goingRight) -travel else travel
           } + fadeOut(animationSpec = exitFadeSpec)
           (enter togetherWith exit).using(SizeTransform(clip = false))
         },
@@ -859,6 +868,18 @@ fun MainHomeScreen(
           slideInVertically(equilibrioTween(200, animScale)) { it / 2 },
         exit = fadeOut(equilibrioTween(140, animScale)) + scaleOut(equilibrioTween(140, animScale)) + slideOutVertically { it / 2 }
       ) {
+        // La píldora sigue el tema seleccionado (heroSurface/onHeroSurface) y
+        // anima el color suavemente cuando el usuario cambia Claro/Oscuro.
+        val fabPillBg by animateColorAsState(
+          targetValue = eqColors.heroSurface,
+          animationSpec = equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f),
+          label = "fab_pill_bg"
+        )
+        val fabPillContent by animateColorAsState(
+          targetValue = eqColors.onHeroSurface,
+          animationSpec = equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f),
+          label = "fab_pill_content"
+        )
         Surface(
           onClick = {
             isFabExpanded = false
@@ -866,7 +887,8 @@ fun MainHomeScreen(
           },
           interactionSource = fabPillInteraction,
           shape = RoundedCornerShape(26.dp),
-          color = eqColors.ctaPill,
+          color = fabPillBg,
+          border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
           modifier = Modifier
             .padding(bottom = 12.dp)
             .bouncyScale(fabPillInteraction, scaleDown = 0.96f)
@@ -879,7 +901,7 @@ fun MainHomeScreen(
             Icon(
               imageVector = Icons.Outlined.Checklist,
               contentDescription = null,
-              tint = eqColors.onCtaPill,
+              tint = fabPillContent,
               modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -889,7 +911,7 @@ fun MainHomeScreen(
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
               ),
-              color = eqColors.onCtaPill
+              color = fabPillContent
             )
           }
         }
@@ -1790,6 +1812,7 @@ private fun NavBottomItem(
         role = Role.Tab
         selected = isSelected
       }
+      .bouncyScale(interactionSource, scaleDown = 0.94f)
       .padding(horizontal = 4.dp, vertical = 4.dp)
       .testTag("nav_tab_${label.lowercase()}"),
     contentAlignment = Alignment.Center

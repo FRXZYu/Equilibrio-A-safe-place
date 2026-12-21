@@ -177,13 +177,16 @@ fun CreateMissionDialog(
                 color = eqColors.textSecondary
               )
             }
+            val closeInteraction = rememberBounceInteractionSource()
             IconButton(
               onClick = onDismiss,
+              interactionSource = closeInteraction,
               modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .size(40.dp)
                 .clip(CircleShape)
                 .background(eqColors.surfaceVariant)
+                .bouncyScale(closeInteraction, scaleDown = 0.92f)
             ) {
               Icon(
                 imageVector = Icons.Default.Close,
@@ -296,11 +299,15 @@ fun CreateMissionDialog(
             verticalAlignment = Alignment.CenterVertically
           ) {
             if (step > 0) {
+              val backInteraction = rememberBounceInteractionSource()
               Surface(
                 onClick = { step = (step - 1).coerceAtLeast(0) },
+                interactionSource = backInteraction,
                 shape = RoundedCornerShape(50),
                 color = eqColors.surfaceVariant,
-                modifier = Modifier.height(50.dp)
+                modifier = Modifier
+                  .height(50.dp)
+                  .bouncyScale(backInteraction, scaleDown = 0.96f)
               ) {
                 Box(
                   modifier = Modifier.padding(horizontal = 18.dp),
@@ -760,14 +767,17 @@ private fun StepWhen(
         ) {
           missionWeekDays.forEach { (label, letter) ->
             val selected = habitDays.contains(label)
+            val dayInteraction = rememberBounceInteractionSource()
             Surface(
               onClick = {
                 if (selected) habitDays.remove(label) else habitDays.add(label)
               },
+              interactionSource = dayInteraction,
               shape = CircleShape,
               color = if (selected) eqColors.accentPrimary else eqColors.surfaceVariant,
               modifier = Modifier
                 .size(44.dp)
+                .bouncyScale(dayInteraction, scaleDown = 0.88f)
                 .testTag("habit_day_$label")
             ) {
               Box(contentAlignment = Alignment.Center) {

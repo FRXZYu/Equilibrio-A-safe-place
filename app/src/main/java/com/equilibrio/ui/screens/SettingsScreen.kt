@@ -531,6 +531,8 @@ private fun ProfileDetailScreen(
   }
 
   val saveIdentityInteraction = rememberBounceInteractionSource()
+  val changePhotoInteraction = rememberBounceInteractionSource()
+  val removePhotoInteraction = rememberBounceInteractionSource()
 
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     SettingsOverlineLabel(text = "FOTO DE PERFIL")
@@ -608,9 +610,11 @@ private fun ProfileDetailScreen(
                 }
               },
               enabled = !isSavingPhoto,
+              interactionSource = changePhotoInteraction,
               contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
               modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .bouncyScale(changePhotoInteraction, scaleDown = 0.96f)
                 .testTag("btn_settings_change_photo")
             ) {
               Text(
@@ -627,9 +631,11 @@ private fun ProfileDetailScreen(
                   currentPhoto = null
                   onUpdatePhoto(null)
                 },
+                interactionSource = removePhotoInteraction,
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                 modifier = Modifier
                   .minimumInteractiveComponentSize()
+                  .bouncyScale(removePhotoInteraction, scaleDown = 0.96f)
                   .testTag("btn_settings_remove_photo")
               ) {
                 Text(
@@ -754,6 +760,12 @@ private fun SyncDetailScreen(
     summary.email.ifBlank { accountEmail }.ifBlank { "Modo local (sin cuenta)" }
   }
   val syncNowInteraction = rememberBounceInteractionSource()
+  val connectGoogleInteraction = rememberBounceInteractionSource()
+  val connectEmailInteraction = rememberBounceInteractionSource()
+  val linkGoogleInteraction = rememberBounceInteractionSource()
+  val openLinkPasswordInteraction = rememberBounceInteractionSource()
+  val cancelLinkPasswordInteraction = rememberBounceInteractionSource()
+  val linkPasswordInteraction = rememberBounceInteractionSource()
 
   // Sección 1: Cuenta o Guardar en la nube
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -833,6 +845,7 @@ private fun SyncDetailScreen(
           haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
           onConnectCloud(false)
         },
+        interactionSource = connectGoogleInteraction,
         shape = RoundedCornerShape(50),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
         colors = ButtonDefaults.buttonColors(
@@ -843,6 +856,7 @@ private fun SyncDetailScreen(
         modifier = Modifier
           .fillMaxWidth()
           .minimumInteractiveComponentSize()
+          .bouncyScale(connectGoogleInteraction, scaleDown = 0.96f)
           .testTag("btn_sync_connect_google")
       ) {
         Text(
@@ -856,6 +870,7 @@ private fun SyncDetailScreen(
           haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
           onConnectCloud(true)
         },
+        interactionSource = connectEmailInteraction,
         shape = RoundedCornerShape(50),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
         colors = ButtonDefaults.buttonColors(
@@ -867,6 +882,7 @@ private fun SyncDetailScreen(
         modifier = Modifier
           .fillMaxWidth()
           .minimumInteractiveComponentSize()
+          .bouncyScale(connectEmailInteraction, scaleDown = 0.96f)
           .testTag("btn_sync_connect_email")
       ) {
         Text(
@@ -1006,8 +1022,10 @@ private fun SyncDetailScreen(
                 }
               },
               enabled = !isLinking,
+              interactionSource = linkGoogleInteraction,
               modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .bouncyScale(linkGoogleInteraction, scaleDown = 0.96f)
                 .testTag("btn_link_google_account")
             ) {
               Text(
@@ -1064,8 +1082,10 @@ private fun SyncDetailScreen(
             TextButton(
               onClick = { showPasswordForm = true },
               enabled = !isLinking,
+              interactionSource = openLinkPasswordInteraction,
               modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .bouncyScale(openLinkPasswordInteraction, scaleDown = 0.96f)
                 .testTag("btn_open_link_password")
             ) {
               Text(
@@ -1115,7 +1135,10 @@ private fun SyncDetailScreen(
                   newPassword = ""
                   showPasswordForm = false
                 },
-                modifier = Modifier.minimumInteractiveComponentSize()
+                interactionSource = cancelLinkPasswordInteraction,
+                modifier = Modifier
+                  .minimumInteractiveComponentSize()
+                  .bouncyScale(cancelLinkPasswordInteraction, scaleDown = 0.96f)
               ) {
                 Text("Cancelar", color = eqColors.textSecondary)
               }
@@ -1142,8 +1165,10 @@ private fun SyncDetailScreen(
                   }
                 },
                 enabled = !isLinking && newPassword.length >= 6,
+                interactionSource = linkPasswordInteraction,
                 modifier = Modifier
                   .minimumInteractiveComponentSize()
+                  .bouncyScale(linkPasswordInteraction, scaleDown = 0.96f)
                   .testTag("btn_link_password_account")
               ) {
                 Text(
@@ -1352,6 +1377,7 @@ private fun ShopDetailScreen(
           )
         }
         Spacer(modifier = Modifier.width(8.dp))
+        val freezeStreakInteraction = rememberBounceInteractionSource()
         Surface(
           onClick = {
             if (canFreeze) {
@@ -1360,10 +1386,12 @@ private fun ShopDetailScreen(
             }
           },
           enabled = canFreeze,
+          interactionSource = freezeStreakInteraction,
           shape = RoundedCornerShape(50),
           color = if (isFrozenToday) eqColors.secondaryContainer else if (canFreeze) eqColors.ctaPill else eqColors.surfaceVariant,
           modifier = Modifier
             .minimumInteractiveComponentSize()
+            .bouncyScale(freezeStreakInteraction, scaleDown = 0.94f)
             .testTag("btn_shop_freeze_streak")
         ) {
           Text(
@@ -1948,12 +1976,15 @@ private fun AppearanceBottomSheetContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           listOf(7 to "Semana", 14 to "Quincena", 30 to "Mes").forEach { (days, label) ->
             val selected = hexagonWindowDays == days
+            val hexagonWindowInteraction = rememberBounceInteractionSource()
             Surface(
               onClick = { onSelectHexagonWindow(days) },
+              interactionSource = hexagonWindowInteraction,
               shape = RoundedCornerShape(14.dp),
               color = if (selected) eqColors.accentPrimary else eqColors.surfaceVariant,
               modifier = Modifier
                 .weight(1f)
+                .bouncyScale(hexagonWindowInteraction, scaleDown = 0.94f)
                 .testTag("btn_hexagon_window_$days")
             ) {
               Column(
@@ -2285,7 +2316,9 @@ private fun UpdatesBottomSheetContent() {
                   style = MaterialTheme.typography.bodySmall,
                   color = eqColors.textSecondary
                 )
+                val unknownSourcesInteraction = rememberBounceInteractionSource()
                 TextButton(
+                  interactionSource = unknownSourcesInteraction,
                   onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     runCatching {
@@ -2295,6 +2328,7 @@ private fun UpdatesBottomSheetContent() {
                   contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                   modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .bouncyScale(unknownSourcesInteraction, scaleDown = 0.96f)
                     .testTag("btn_enable_unknown_sources")
                 ) {
                   Icon(

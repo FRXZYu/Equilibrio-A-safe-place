@@ -468,9 +468,13 @@ fun EmailAuthScreen(
                 )
               },
               trailingIcon = {
+                val visibilityInteraction = rememberBounceInteractionSource()
                 IconButton(
                   onClick = { passwordVisible = !passwordVisible },
-                  modifier = Modifier.minimumInteractiveComponentSize()
+                  interactionSource = visibilityInteraction,
+                  modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .bouncyScale(visibilityInteraction, scaleDown = 0.88f)
                 ) {
                   Icon(
                     imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
@@ -558,12 +562,15 @@ fun EmailAuthScreen(
 
             if (mode == EmailAuthMode.SIGN_IN) {
               Box(modifier = Modifier.fillMaxWidth()) {
+                val forgotInteraction = rememberBounceInteractionSource()
                 TextButton(
                   onClick = sendPasswordReset,
                   enabled = !combinedLoading,
+                  interactionSource = forgotInteraction,
                   modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .minimumInteractiveComponentSize()
+                    .bouncyScale(forgotInteraction, scaleDown = 0.96f)
                     .testTag("btn_forgot_password")
                 ) {
                   Text(
