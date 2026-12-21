@@ -72,7 +72,9 @@ enum class HomeTab(val index: Int) {
 sealed interface AppScreenState {
   data class Login(
     val isRestoring: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** Puerta obligatoria: el informe se completó y falta crear la cuenta. */
+    val requiredAccount: Boolean = false
   ) : AppScreenState
 
   data class EmailAuth(
@@ -282,10 +284,10 @@ class MainViewModel @JvmOverloads constructor(
 
     runCatching {
       repository.markSignedIn()
-      val existing = repository.loadProfile()
-      if (existing.name.isBlank()) {
-        repository.saveProfile(existing.copy(name = "Equilibrio"))
-      }
+      repository.setEnteredWithoutAccount(true)
+      // Ojo: no guardamos el perfil aquí. saveProfile marca el perfil como
+      // completo y la cuenta se exige justo antes de llegar a la pantalla
+      // principal (ver continueFromReport).
     }
 
     val currentScores = runCatching { repository.loadCurrentScores() }.getOrNull()
@@ -316,6 +318,9 @@ class MainViewModel @JvmOverloads constructor(
     ) {
       return
     }
+
+    // El usuario ya tiene cuenta: la puerta tras el informe queda satisfecha.
+    runCatching { repository.setEnteredWithoutAccount(false) }
 
     val app = getApplication<Application>()
     val uid = cloudSync.currentUserUid(app)
@@ -689,6 +694,16 @@ class MainViewModel @JvmOverloads constructor(
   fun continueFromReport() {
     if (repository.isProfileCompleted()) {
       backToHomeFromReport()
+      return
+    }
+    // Onboarding empezado con «Empezar» sin cuenta: para llegar a la pantalla
+    // principal hay que crear la cuenta (o iniciar sesión) primero.
+    val app = getApplication<Application>()
+    val hasCloudUser = cloudSync.currentUserUid(app) != null
+    if (!hasCloudUser && repository.enteredWithoutAccount()) {
+      returnHomeAfterAuth = true
+      openedEmailDirectlyFromHome = false
+      _uiState.value = AppScreenState.Login(requiredAccount = true)
       return
     }
     val existing = runCatching { repository.loadProfile() }.getOrNull() ?: UserProfile()

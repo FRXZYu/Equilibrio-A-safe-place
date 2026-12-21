@@ -122,6 +122,37 @@ class NavigationFlowTest {
   }
 
   @Test
+  fun `continueFromReport blocks Home until an account exists when onboarding started with Empezar`() {
+    val viewModel = MainViewModel(app, FakeCloudSyncGateway())
+    assertTrue(viewModel.uiState.value is AppScreenState.Login)
+
+    // «Empezar» entra sin cuenta directamente al cuestionario
+    viewModel.onContinueWithoutAccount()
+    assertTrue(viewModel.uiState.value is AppScreenState.Questionnaire)
+    assertTrue(repository.enteredWithoutAccount())
+
+    for (dim in 0..5) {
+      viewModel.onScoreChanged(dim, 7)
+      viewModel.nextQuestion()
+    }
+    val transitioning = viewModel.uiState.value as AppScreenState.TransitioningToReport
+    viewModel.onTransitionComplete(transitioning.scores)
+    assertTrue(viewModel.uiState.value is AppScreenState.Report)
+
+    // Tras el informe, la pantalla principal exige crear cuenta
+    viewModel.continueFromReport()
+    val gate = viewModel.uiState.value as AppScreenState.Login
+    assertEquals(true, gate.requiredAccount)
+    assertEquals(false, viewModel.canCancelLogin())
+
+    // Autenticarse libera la puerta y llega a la pantalla principal
+    viewModel.onContinueWithGoogle()
+    val afterAuth = viewModel.uiState.value
+    assertTrue(afterAuth is AppScreenState.Home)
+    assertEquals(false, repository.enteredWithoutAccount())
+  }
+
+  @Test
   fun `connecting new cloud account from local Home preserves local progress and syncs to cloud`() = runBlocking {
     // 1. User completes short onboarding offline
     val localScores = mapOf(0 to 4, 1 to 6, 2 to 5, 3 to 7, 4 to 8, 5 to 6)

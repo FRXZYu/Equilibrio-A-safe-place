@@ -104,6 +104,7 @@ class AssessmentRepository(context: Context) {
     private const val KEY_STREAK_GUARDIAN_ENABLED = "key_streak_guardian_enabled"
     private const val KEY_NOTIFICATION_PERMISSION_PROMPTED = "key_notification_permission_prompted"
     private const val KEY_HAS_SIGNED_IN = "key_has_signed_in"
+    private const val KEY_ENTERED_WITHOUT_ACCOUNT = "key_entered_without_account"
 
     private const val KEY_THEME_MODE = "key_theme_mode"
     private const val KEY_FIRST_DAY_OF_WEEK = "key_first_day_of_week"
@@ -307,6 +308,15 @@ class AssessmentRepository(context: Context) {
 
   fun markSignedIn() {
     prefs.edit().putBoolean(KEY_HAS_SIGNED_IN, true).apply()
+  }
+
+  /** Entró con «Empezar» sin cuenta: tras el informe la cuenta es obligatoria. */
+  fun enteredWithoutAccount(): Boolean {
+    return prefs.getBoolean(KEY_ENTERED_WITHOUT_ACCOUNT, false)
+  }
+
+  fun setEnteredWithoutAccount(value: Boolean) {
+    prefs.edit().putBoolean(KEY_ENTERED_WITHOUT_ACCOUNT, value).apply()
   }
 
   fun isProfileCompleted(): Boolean {

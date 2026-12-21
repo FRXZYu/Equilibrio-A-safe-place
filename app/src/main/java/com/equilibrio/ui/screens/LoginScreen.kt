@@ -3,6 +3,7 @@ package com.equilibrio.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.util.Patterns
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -12,7 +13,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -55,7 +60,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Email
@@ -78,6 +82,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -86,17 +91,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -111,6 +119,7 @@ import com.equilibrio.data.AccountAuthCoordinator
 import com.equilibrio.data.EmailAuthOutcome
 import com.equilibrio.data.GoogleSignInOutcome
 import com.equilibrio.data.PendingGoogleLink
+import com.equilibrio.ui.components.AmbientLights
 import com.equilibrio.ui.components.EquilibrioRestorationSkeleton
 import com.equilibrio.ui.components.StaggeredEntrance
 import com.equilibrio.ui.components.bouncyScale
@@ -119,6 +128,8 @@ import com.equilibrio.ui.components.equilibrioTween
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
 import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.SageAccent
+import com.equilibrio.ui.theme.SageAccentSoft
 import com.equilibrio.ui.theme.GoogleBrandBlue
 import com.equilibrio.ui.theme.GoogleBrandGreen
 import com.equilibrio.ui.theme.GoogleBrandRed
@@ -128,15 +139,26 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-/** Modos de la pantalla única de acceso: bienvenida, iniciar sesión y crear cuenta. */
+/**
+ * Etapas de la pantalla única de acceso:
+ * - [Welcome]: galaxia + «Empezar» y «Ya tengo una cuenta».
+ * - [AccountOptions]: aparecen Continuar con Google / correo (la de Empezar desaparece).
+ * - [RequiredAccount]: igual que la anterior, pero obligatoria tras el informe.
+ * - [SignIn] / [SignUp]: formulario de correo.
+ */
 enum class LoginFlowMode {
   Welcome,
+  AccountOptions,
+  RequiredAccount,
   SignIn,
   SignUp
 }
@@ -190,6 +212,13 @@ fun LoginScreen(
   var infoMessage by remember { mutableStateOf(initialInfoMessage) }
   var offerGoogleLink by remember { mutableStateOf(false) }
   var pendingGoogleLink by remember { mutableStateOf(initialPendingGoogleLink) }
+  // Etapa de puerta a la que vuelve el formulario de correo (opciones u obligatoria).
+  var formReturnMode by remember {
+    mutableStateOf(
+      if (initialMode == LoginFlowMode.RequiredAccount) LoginFlowMode.RequiredAccount
+      else LoginFlowMode.AccountOptions
+    )
+  }
 
   val combinedLoading = isLoading || isExternalLoading
   val combinedError = errorMessage ?: externalError
@@ -199,13 +228,29 @@ fun LoginScreen(
 
   val backInteraction = rememberBounceInteractionSource()
   val discoverInteraction = rememberBounceInteractionSource()
-  val googleInteraction = rememberBounceInteractionSource()
-  val emailEntryInteraction = rememberBounceInteractionSource()
   val submitInteraction = rememberBounceInteractionSource()
   val optionsInteraction = rememberBounceInteractionSource()
 
-  BackHandler(enabled = flowMode != LoginFlowMode.Welcome && !combinedLoading) {
-    flowMode = LoginFlowMode.Welcome
+  val handleBack: () -> Unit = {
+    if (!combinedLoading) {
+      haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+      when (flowMode) {
+        LoginFlowMode.Welcome -> onBack?.invoke()
+        LoginFlowMode.AccountOptions -> {
+          if (onBack != null) onBack.invoke() else flowMode = LoginFlowMode.Welcome
+        }
+        LoginFlowMode.RequiredAccount -> Unit
+        LoginFlowMode.SignIn, LoginFlowMode.SignUp -> flowMode = formReturnMode
+      }
+    }
+  }
+
+  BackHandler(
+    enabled = flowMode != LoginFlowMode.RequiredAccount &&
+      !combinedLoading &&
+      (flowMode != LoginFlowMode.Welcome || onBack != null)
+  ) {
+    handleBack()
   }
 
   // ---------- Acciones de autenticación (Google + correo, todo en esta pantalla) ----------
@@ -372,6 +417,9 @@ fun LoginScreen(
       haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
       errorMessage = null
       if (target == LoginFlowMode.SignIn || target == LoginFlowMode.SignUp) {
+        if (flowMode == LoginFlowMode.AccountOptions || flowMode == LoginFlowMode.RequiredAccount) {
+          formReturnMode = flowMode
+        }
         infoMessage = initialInfoMessage?.takeIf { pendingGoogleLink != null }
         offerGoogleLink = false
       }
@@ -379,47 +427,37 @@ fun LoginScreen(
     }
   }
 
-  // ---------- Fondo vivo: ola + manchas suaves que mutan con el modo ----------
+  // ---------- Fondo galaxia: obsidiana + nebulosa diagonal + luces con blur ----------
+  // La puerta de acceso es siempre oscura (como la referencia), en cualquier tema.
+  val loginCanvasOnDark = Color(0xFF0A0B09)
+  val loginInkOnDark = Color(0xFFF5F3EF)
+  val loginMutedOnDark = Color(0xFFB9B6AF)
+  val supportsNativeBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+  val galaxyPalette = remember(eqColors) {
+    listOf(
+      eqColors.accentPrimary,
+      eqColors.dimensionColor(2),
+      eqColors.dimensionColor(4),
+      eqColors.dimensionColor(3)
+    )
+  }
   val bgTarget = when (flowMode) {
-    LoginFlowMode.Welcome -> eqColors.loginCanvas
-    LoginFlowMode.SignIn -> lerp(eqColors.loginCanvas, eqColors.accentPrimary, 0.12f)
-    LoginFlowMode.SignUp -> lerp(eqColors.loginCanvas, eqColors.secondaryContainer, 0.65f)
+    LoginFlowMode.SignIn -> lerp(loginCanvasOnDark, galaxyPalette[1], 0.16f)
+    LoginFlowMode.SignUp -> lerp(loginCanvasOnDark, galaxyPalette[2], 0.18f)
+    else -> loginCanvasOnDark
   }
   val bgAnimated by animateColorAsState(
     targetValue = bgTarget,
     animationSpec = equilibrioTween(900, animScale),
     label = "login_bg_mode"
   )
-  val waveBackTarget = when (flowMode) {
-    LoginFlowMode.Welcome -> eqColors.accentPrimary.copy(alpha = 0.14f)
-    LoginFlowMode.SignIn -> eqColors.accentPrimary.copy(alpha = 0.22f)
-    LoginFlowMode.SignUp -> eqColors.secondaryAccent.copy(alpha = 0.26f)
+  // Campo de estrellas fijo (semilla estable): fracción x, fracción y, radio en dp.
+  val starField = remember {
+    val rnd = Random(20261221)
+    List(90) {
+      Triple(rnd.nextFloat(), rnd.nextFloat() * 0.72f, 0.7f + rnd.nextFloat() * 1.5f)
+    }
   }
-  val waveBack by animateColorAsState(
-    targetValue = waveBackTarget,
-    animationSpec = equilibrioTween(900, animScale),
-    label = "login_wave_back"
-  )
-  val waveFrontTarget = when (flowMode) {
-    LoginFlowMode.Welcome -> eqColors.secondaryContainer.copy(alpha = 0.55f)
-    LoginFlowMode.SignIn -> eqColors.secondaryContainer.copy(alpha = 0.75f)
-    LoginFlowMode.SignUp -> eqColors.accentPrimary.copy(alpha = 0.16f)
-  }
-  val waveFront by animateColorAsState(
-    targetValue = waveFrontTarget,
-    animationSpec = equilibrioTween(900, animScale),
-    label = "login_wave_front"
-  )
-  val blobTarget = when (flowMode) {
-    LoginFlowMode.Welcome -> eqColors.accentPrimary.copy(alpha = 0.16f)
-    LoginFlowMode.SignIn -> eqColors.accentPrimary.copy(alpha = 0.24f)
-    LoginFlowMode.SignUp -> eqColors.secondaryAccent.copy(alpha = 0.24f)
-  }
-  val blobColor by animateColorAsState(
-    targetValue = blobTarget,
-    animationSpec = equilibrioTween(900, animScale),
-    label = "login_blob"
-  )
 
   val wavePhase1 = remember { Animatable(0f) }
   val wavePhase2 = remember { Animatable(2.1f) }
@@ -452,125 +490,150 @@ fun LoginScreen(
       val phase1 = wavePhase1.value
       val phase2 = wavePhase2.value
 
-      // Ola de fondo (fondo animado por modo + dos oleajes + halos)
+      // Nebulosa diagonal (como la galaxia de la referencia) con núcleo brillante.
       Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(color = bgAnimated)
 
-        fun wavePath(baseY: Float, amplitude: Float, phase: Float, cycles: Float): Path {
-          val path = Path()
-          path.moveTo(0f, size.height)
-          var x = 0f
-          while (x <= size.width) {
-            val fraction = x / size.width.coerceAtLeast(1f)
-            val y = baseY +
-              sin(fraction * 2f * PI.toFloat() * cycles + phase) * amplitude +
-              cos(fraction * 2f * PI.toFloat() * cycles * 0.5f + phase * 1.3f) * amplitude * 0.4f
-            path.lineTo(x, y)
-            x += 10f
-          }
-          path.lineTo(size.width, size.height)
-          path.close()
-          return path
+        val bandStart = Offset(size.width * 0.16f, size.height * 0.36f)
+        val bandEnd = Offset(size.width * 0.88f, size.height * 0.11f)
+        for (i in 0..6) {
+          val t = i / 6f
+          val bulge = abs(sin(PI.toFloat() * t))
+          val center = Offset(
+            bandStart.x + (bandEnd.x - bandStart.x) * t,
+            bandStart.y + (bandEnd.y - bandStart.y) * t + sin(phase1 * 0.55f + i * 1.3f) * 14f
+          )
+          val radius = size.minDimension * (0.20f + 0.14f * bulge)
+          val color = galaxyPalette[i % galaxyPalette.size]
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(
+                color.copy(alpha = 0.32f),
+                color.copy(alpha = 0.10f),
+                Color.Transparent
+              ),
+              center = center,
+              radius = radius
+            ),
+            radius = radius,
+            center = center
+          )
         }
 
-        val blobRadius = size.minDimension * 0.55f
-        val blob1Center = Offset(
-          size.width * 0.86f,
-          size.height * 0.16f + sin(phase1 * 0.7f) * 22f
+        val coreCenter = Offset(
+          bandStart.x + (bandEnd.x - bandStart.x) * 0.46f,
+          bandStart.y + (bandEnd.y - bandStart.y) * 0.46f + sin(phase1 * 0.55f + 2.6f) * 10f
         )
+        val coreRadius = size.minDimension * 0.20f
         drawCircle(
           brush = Brush.radialGradient(
-            colors = listOf(blobColor, Color.Transparent),
-            center = blob1Center,
-            radius = blobRadius
+            colors = listOf(
+              Color.White.copy(alpha = 0.50f),
+              galaxyPalette[0].copy(alpha = 0.34f),
+              Color.Transparent
+            ),
+            center = coreCenter,
+            radius = coreRadius
           ),
-          radius = blobRadius,
-          center = blob1Center
-        )
-        val blob2Center = Offset(
-          size.width * 0.08f,
-          size.height * 0.52f + cos(phase2 * 0.6f) * 26f
-        )
-        drawCircle(
-          brush = Brush.radialGradient(
-            colors = listOf(blobColor.copy(alpha = blobColor.alpha * 0.6f), Color.Transparent),
-            center = blob2Center,
-            radius = blobRadius * 0.8f
-          ),
-          radius = blobRadius * 0.8f,
-          center = blob2Center
+          radius = coreRadius,
+          center = coreCenter
         )
 
-        drawPath(
-          path = wavePath(size.height * 0.68f, 24.dp.toPx(), phase1, 1.6f),
-          color = waveBack
+        val haloCenter = Offset(
+          size.width * 0.10f,
+          size.height * 0.72f + cos(phase2 * 0.6f) * 18f
         )
-        drawPath(
-          path = wavePath(size.height * 0.79f, 17.dp.toPx(), phase2, 2.2f),
-          color = waveFront
+        val haloRadius = size.minDimension * 0.50f
+        drawCircle(
+          brush = Brush.radialGradient(
+            colors = listOf(galaxyPalette[0].copy(alpha = 0.14f), Color.Transparent),
+            center = haloCenter,
+            radius = haloRadius
+          ),
+          radius = haloRadius,
+          center = haloCenter
         )
       }
 
-      // Cabecera fija: atrás (según modo) + marca
-      Row(
+      // Luces ambientales a pantalla completa con blur nativo real (Android 12+).
+      AmbientLights(
+        palette = galaxyPalette,
+        constellationSeed = when (flowMode) {
+          LoginFlowMode.SignIn -> 1
+          LoginFlowMode.SignUp -> 2
+          else -> 0
+        },
         modifier = Modifier
-          .fillMaxWidth()
-          .statusBarsPadding()
-          .navigationBarsPadding()
-          .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          if (flowMode != LoginFlowMode.Welcome || onBack != null) {
-            Surface(
-              onClick = {
-                if (!combinedLoading) {
-                  haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                  if (flowMode != LoginFlowMode.Welcome) {
-                    flowMode = LoginFlowMode.Welcome
-                  } else {
-                    onBack?.invoke()
-                  }
-                }
-              },
-              interactionSource = backInteraction,
-              shape = CircleShape,
-              color = eqColors.surfaceCard,
-              border = androidx.compose.foundation.BorderStroke(0.8.dp, eqColors.hairlineBorder),
-              modifier = Modifier
-                .padding(end = 12.dp)
-                .size(48.dp)
-                .bouncyScale(backInteraction, scaleDown = 0.92f)
-                .testTag("btn_login_back")
-            ) {
-              Box(contentAlignment = Alignment.Center) {
-                Icon(
-                  imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                  contentDescription = "Volver",
-                  tint = eqColors.loginInk,
-                  modifier = Modifier.size(20.dp)
-                )
-              }
+          .fillMaxSize()
+          .then(
+            if (supportsNativeBlur) {
+              Modifier.blur(44.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+            } else {
+              Modifier
             }
-          }
-          Text(
-            text = "Equilibrio",
-            fontFamily = EditorialSerif,
-            fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
-            letterSpacing = (-0.4).sp,
-            color = eqColors.loginInk,
-            modifier = Modifier.testTag("login_brand_title")
           )
-        }
+      )
 
-        if (flowMode != LoginFlowMode.Welcome) {
-          Text(
-            text = if (isSignUp) "Crear cuenta" else "Iniciar sesión",
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = eqColors.loginMuted
+      // Estrellas nítidas sobre la nebulosa, con destellos suaves.
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        starField.forEachIndexed { index, star ->
+          val twinkle = 0.30f + 0.70f * abs(sin(phase1 * 1.4f + index * 1.73f))
+          val center = Offset(
+            size.width * star.first,
+            size.height * star.second + sin(phase2 + index.toFloat()) * 2f
           )
+          val radius = star.third.dp.toPx()
+          drawCircle(
+            color = Color.White.copy(alpha = 0.75f * twinkle),
+            radius = radius,
+            center = center
+          )
+          if (index % 17 == 0) {
+            val haloRadius = radius * 4f
+            drawCircle(
+              brush = Brush.radialGradient(
+                colors = listOf(
+                  Color.White.copy(alpha = 0.35f * twinkle),
+                  Color.Transparent
+                ),
+                center = center,
+                radius = haloRadius
+              ),
+              radius = haloRadius,
+              center = center
+            )
+          }
+        }
+      }
+
+      // Solo el botón atrás cuando aplica: sin marca arriba a la izquierda.
+      if (
+        onBack != null ||
+        flowMode == LoginFlowMode.AccountOptions ||
+        flowMode == LoginFlowMode.SignIn ||
+        flowMode == LoginFlowMode.SignUp
+      ) {
+        Surface(
+          onClick = handleBack,
+          interactionSource = backInteraction,
+          shape = CircleShape,
+          color = Color.White.copy(alpha = 0.10f),
+          border = androidx.compose.foundation.BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+          modifier = Modifier
+            .statusBarsPadding()
+            .padding(20.dp)
+            .size(48.dp)
+            .bouncyScale(backInteraction, scaleDown = 0.92f)
+            .testTag("btn_login_back")
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+              contentDescription = "Volver",
+              tint = loginInkOnDark,
+              modifier = Modifier.size(20.dp)
+            )
+          }
         }
       }
 
@@ -637,29 +700,25 @@ fun LoginScreen(
                 ) {
                   StaggeredEntrance(index = 0) {
                     Text(
-                      text = if (onBack != null) "Guarda tu progreso\nen la nube" else "Tu día,\nen equilibrio",
-                      fontFamily = EditorialSerif,
-                      fontWeight = FontWeight.Bold,
-                      fontSize = 34.sp,
-                      lineHeight = 40.sp,
-                      letterSpacing = (-0.5).sp,
+                      text = "Bienvenido",
+                      style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 44.sp,
+                        lineHeight = 50.sp,
+                        letterSpacing = (-0.6).sp
+                      ),
                       textAlign = TextAlign.Center,
-                      color = eqColors.loginInk,
+                      color = loginInkOnDark,
                       modifier = Modifier.testTag("login_slogan")
                     )
                   }
 
                   StaggeredEntrance(index = 1) {
-                    Text(
-                      text = if (onBack != null) {
-                        "Tu progreso se guarda en la nube y podrás recuperarlo en cualquier dispositivo."
-                      } else {
-                        "Un paso cada día para cuidar tu equilibrio, a tu ritmo."
-                      },
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = eqColors.loginMuted,
-                      textAlign = TextAlign.Center,
-                      modifier = Modifier.padding(top = 10.dp, start = 12.dp, end = 12.dp)
+                    WelcomePhraseCarousel(
+                      animScale = animScale,
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
                     )
                   }
 
@@ -675,15 +734,15 @@ fun LoginScreen(
                           onClick = {
                             if (!combinedLoading) {
                               haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                              onContinueWithoutAccount()
+                              onContinueWithoutAccount?.invoke()
                             }
                           },
                           enabled = !combinedLoading,
                           interactionSource = discoverInteraction,
-                          shape = RoundedCornerShape(24.dp),
+                          shape = RoundedCornerShape(50.dp),
                           colors = ButtonDefaults.buttonColors(
-                            containerColor = eqColors.accentPrimary,
-                            contentColor = eqColors.onAccentPrimary,
+                            containerColor = loginInkOnDark,
+                            contentColor = Color(0xFF101210),
                             disabledContainerColor = eqColors.surfaceVariant,
                             disabledContentColor = eqColors.textTertiary
                           ),
@@ -694,64 +753,10 @@ fun LoginScreen(
                             .height(56.dp)
                             .minimumInteractiveComponentSize()
                             .bouncyScale(discoverInteraction, scaleDown = 0.96f)
-                            .testTag("login_discover_button")
+                            .testTag("login_start_button")
                         ) {
-                          Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                          )
-                          Spacer(modifier = Modifier.width(10.dp))
                           Text(
-                            text = "Descubrir mi equilibrio",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                              fontWeight = FontWeight.SemiBold,
-                              letterSpacing = 0.1.sp
-                            )
-                          )
-                        }
-                      }
-
-                      Button(
-                        onClick = {
-                          if (!combinedLoading) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            handleGoogleSignIn()
-                          }
-                        },
-                        enabled = !combinedLoading,
-                        interactionSource = googleInteraction,
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.buttonColors(
-                          containerColor = eqColors.loginInk,
-                          contentColor = eqColors.loginOnInk,
-                          disabledContainerColor = eqColors.surfaceVariant,
-                          disabledContentColor = eqColors.textTertiary
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                        modifier = Modifier
-                          .fillMaxWidth()
-                          .height(56.dp)
-                          .minimumInteractiveComponentSize()
-                          .bouncyScale(googleInteraction, scaleDown = 0.96f)
-                          .testTag("login_google_button")
-                      ) {
-                        if (combinedLoading) {
-                          CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.5.dp
-                          )
-                          Spacer(modifier = Modifier.width(12.dp))
-                          Text(
-                            text = if (isExternalLoading) "Restaurando tu cuenta..." else "Conectando...",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                          )
-                        } else {
-                          GoogleGMark(modifier = Modifier.size(19.dp))
-                          Spacer(modifier = Modifier.width(12.dp))
-                          Text(
-                            text = "Continuar con Google",
+                            text = "Empezar",
                             style = MaterialTheme.typography.titleMedium.copy(
                               fontWeight = FontWeight.SemiBold,
                               letterSpacing = 0.1.sp
@@ -766,41 +771,7 @@ fun LoginScreen(
                         }
                       }
 
-                      Button(
-                        onClick = { goToMode(LoginFlowMode.SignIn) },
-                        enabled = !combinedLoading,
-                        interactionSource = emailEntryInteraction,
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.buttonColors(
-                          containerColor = eqColors.surfaceCard,
-                          contentColor = eqColors.textPrimary,
-                          disabledContainerColor = eqColors.surfaceVariant,
-                          disabledContentColor = eqColors.textTertiary
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                        modifier = Modifier
-                          .fillMaxWidth()
-                          .height(56.dp)
-                          .minimumInteractiveComponentSize()
-                          .bouncyScale(emailEntryInteraction, scaleDown = 0.96f)
-                          .testTag("login_email_button")
-                      ) {
-                        Icon(
-                          imageVector = Icons.Outlined.Email,
-                          contentDescription = null,
-                          tint = eqColors.accentText,
-                          modifier = Modifier.size(19.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                          text = "Continuar con correo",
-                          style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.1.sp
-                          )
-                        )
-                      }
+                      // Google y correo aparecen solo tras tocar «Ya tengo una cuenta».
                     }
                   }
 
@@ -833,43 +804,178 @@ fun LoginScreen(
                   Spacer(modifier = Modifier.height(14.dp))
 
                   StaggeredEntrance(index = 3) {
-                    Row(
-                      horizontalArrangement = Arrangement.Center,
-                      verticalAlignment = Alignment.CenterVertically,
-                      modifier = Modifier.testTag("login_toggle_sign_in")
+                    TextButton(
+                      onClick = { goToMode(LoginFlowMode.AccountOptions) },
+                      enabled = !combinedLoading,
+                      modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("login_existing_account_button")
                     ) {
                       Text(
-                        text = "¿Ya tienes cuenta?",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                        color = eqColors.loginMuted
+                        text = "Ya tengo una cuenta",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = loginInkOnDark
                       )
-                      TextButton(
-                        onClick = { goToMode(LoginFlowMode.SignIn) },
+                    }
+                  }
+                }
+              }
+
+              LoginFlowMode.AccountOptions, LoginFlowMode.RequiredAccount -> {
+                val isRequired = activeMode == LoginFlowMode.RequiredAccount
+                val gateGoogleInteraction = rememberBounceInteractionSource()
+                val gateEmailInteraction = rememberBounceInteractionSource()
+                Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                  StaggeredEntrance(index = 0) {
+                    Text(
+                      text = if (isRequired) "Crea tu cuenta" else "Bienvenido de nuevo",
+                      style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 38.sp,
+                        lineHeight = 44.sp,
+                        letterSpacing = (-0.5).sp
+                      ),
+                      textAlign = TextAlign.Center,
+                      color = loginInkOnDark
+                    )
+                  }
+
+                  StaggeredEntrance(index = 1) {
+                    Text(
+                      text = if (isRequired) {
+                        "Guarda tu hexágono y tu progreso para continuar a tu pantalla principal."
+                      } else {
+                        "Recupera tu progreso y tus hábitos en cualquier dispositivo."
+                      },
+                      style = MaterialTheme.typography.bodyLarge,
+                      color = loginMutedOnDark,
+                      textAlign = TextAlign.Center,
+                      modifier = Modifier.padding(top = 10.dp, start = 12.dp, end = 12.dp)
+                    )
+                  }
+
+                  Spacer(modifier = Modifier.height(26.dp))
+
+                  StaggeredEntrance(index = 2) {
+                    Column(
+                      modifier = Modifier.fillMaxWidth(),
+                      verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                      Button(
+                        onClick = {
+                          if (!combinedLoading) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            handleGoogleSignIn()
+                          }
+                        },
                         enabled = !combinedLoading,
-                        modifier = Modifier.minimumInteractiveComponentSize()
+                        interactionSource = gateGoogleInteraction,
+                        shape = RoundedCornerShape(50.dp),
+                        colors = ButtonDefaults.buttonColors(
+                          containerColor = loginInkOnDark,
+                          contentColor = Color(0xFF101210),
+                          disabledContainerColor = eqColors.surfaceVariant,
+                          disabledContentColor = eqColors.textTertiary
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                        modifier = Modifier
+                          .fillMaxWidth()
+                          .height(56.dp)
+                          .minimumInteractiveComponentSize()
+                          .bouncyScale(gateGoogleInteraction, scaleDown = 0.96f)
+                          .testTag("login_google_button")
                       ) {
+                        if (combinedLoading) {
+                          CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.5.dp
+                          )
+                          Spacer(modifier = Modifier.width(12.dp))
+                          Text(
+                            text = if (isExternalLoading) "Restaurando tu cuenta..." else "Conectando...",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                          )
+                        } else {
+                          GoogleGMark(modifier = Modifier.size(19.dp))
+                          Spacer(modifier = Modifier.width(12.dp))
+                          Text(
+                            text = "Continuar con Google",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                              fontWeight = FontWeight.SemiBold,
+                              letterSpacing = 0.1.sp
+                            )
+                          )
+                        }
+                      }
+
+                      Button(
+                        onClick = {
+                          goToMode(if (isRequired) LoginFlowMode.SignUp else LoginFlowMode.SignIn)
+                        },
+                        enabled = !combinedLoading,
+                        interactionSource = gateEmailInteraction,
+                        shape = RoundedCornerShape(50.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
+                        colors = ButtonDefaults.buttonColors(
+                          containerColor = Color.White.copy(alpha = 0.12f),
+                          contentColor = loginInkOnDark,
+                          disabledContainerColor = eqColors.surfaceVariant,
+                          disabledContentColor = eqColors.textTertiary
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                        modifier = Modifier
+                          .fillMaxWidth()
+                          .height(56.dp)
+                          .minimumInteractiveComponentSize()
+                          .bouncyScale(gateEmailInteraction, scaleDown = 0.96f)
+                          .testTag("login_email_button")
+                      ) {
+                        Icon(
+                          imageVector = Icons.Outlined.Email,
+                          contentDescription = null,
+                          tint = loginInkOnDark,
+                          modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                          text = "Inicia sesión",
-                          style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                          color = eqColors.loginInk
+                          text = "Continuar con correo",
+                          style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.1.sp
+                          )
                         )
                       }
+                    }
+                  }
+
+                  AnimatedVisibility(visible = isExternalLoading) {
+                    EquilibrioRestorationSkeleton(modifier = Modifier.padding(top = 12.dp))
+                  }
+
+                  AnimatedVisibility(
+                    visible = combinedError != null,
+                    enter = fadeIn(equilibrioTween(200, animScale)) + expandVertically(equilibrioSpring(animScale, dampingRatio = 0.85f, stiffness = 380f)),
+                    exit = fadeOut(equilibrioTween(150, animScale)) + shrinkVertically(equilibrioSpring(animScale, dampingRatio = 0.85f, stiffness = 420f))
+                  ) {
+                    Surface(
+                      shape = RoundedCornerShape(14.dp),
+                      color = MaterialTheme.colorScheme.errorContainer,
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .testTag("login_gate_error_banner")
+                    ) {
                       Text(
-                        text = "·",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = eqColors.loginMuted
+                        text = combinedError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                       )
-                      TextButton(
-                        onClick = { goToMode(LoginFlowMode.SignUp) },
-                        enabled = !combinedLoading,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                      ) {
-                        Text(
-                          text = "Crear cuenta",
-                          style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                          color = eqColors.loginInk
-                        )
-                      }
                     }
                   }
                 }
@@ -889,7 +995,7 @@ fun LoginScreen(
                     lineHeight = 36.sp,
                     letterSpacing = (-0.5).sp,
                     textAlign = TextAlign.Center,
-                    color = eqColors.loginInk
+                    color = loginInkOnDark
                   )
                   Spacer(modifier = Modifier.height(8.dp))
                   Text(
@@ -899,7 +1005,7 @@ fun LoginScreen(
                       "Recupera tu progreso y hábitos guardados."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = eqColors.loginMuted,
+                    color = loginMutedOnDark,
                     textAlign = TextAlign.Center
                   )
 
@@ -908,7 +1014,8 @@ fun LoginScreen(
                   // Selector de modo dentro de la misma pantalla
                   Surface(
                     shape = CircleShape,
-                    color = eqColors.surfaceVariant.copy(alpha = 0.85f),
+                    color = Color.White.copy(alpha = 0.08f),
+                    border = androidx.compose.foundation.BorderStroke(0.8.dp, Color.White.copy(alpha = 0.14f)),
                     modifier = Modifier.fillMaxWidth()
                   ) {
                     Row(
@@ -942,8 +1049,8 @@ fun LoginScreen(
 
                   Surface(
                     shape = RoundedCornerShape(26.dp),
-                    color = eqColors.surfaceCard,
-                    border = androidx.compose.foundation.BorderStroke(0.8.dp, eqColors.hairlineBorder),
+                    color = Color(0xFF151714),
+                    border = androidx.compose.foundation.BorderStroke(0.8.dp, Color.White.copy(alpha = 0.14f)),
                     modifier = Modifier.fillMaxWidth()
                   ) {
                     Column(
@@ -1007,7 +1114,7 @@ fun LoginScreen(
                             Icon(
                               imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                               contentDescription = if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
-                              tint = eqColors.textSecondary
+                              tint = Color(0xFFB9B6AF)
                             )
                           }
                         },
@@ -1189,12 +1296,12 @@ fun LoginScreen(
                         },
                         enabled = !combinedLoading,
                         interactionSource = submitInteraction,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(50.dp),
                         colors = ButtonDefaults.buttonColors(
-                          containerColor = eqColors.loginInk,
-                          contentColor = eqColors.loginOnInk,
-                          disabledContainerColor = eqColors.surfaceVariant,
-                          disabledContentColor = eqColors.textTertiary
+                          containerColor = Color(0xFFF5F3EF),
+                          contentColor = Color(0xFF101210),
+                          disabledContainerColor = Color(0xFF2A2D27),
+                          disabledContentColor = Color(0xFF8F8C86)
                         ),
                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
@@ -1235,7 +1342,7 @@ fun LoginScreen(
                   Spacer(modifier = Modifier.height(10.dp))
 
                   TextButton(
-                    onClick = { goToMode(LoginFlowMode.Welcome) },
+                    onClick = { goToMode(formReturnMode) },
                     enabled = !combinedLoading,
                     interactionSource = optionsInteraction,
                     modifier = Modifier
@@ -1245,7 +1352,7 @@ fun LoginScreen(
                     Text(
                       text = "Volver a opciones de acceso",
                       style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                      color = eqColors.loginMuted
+                      color = loginMutedOnDark
                     )
                   }
 
@@ -1257,14 +1364,14 @@ fun LoginScreen(
                     Icon(
                       imageVector = Icons.Outlined.CloudSync,
                       contentDescription = null,
-                      tint = eqColors.loginMuted,
+                      tint = loginMutedOnDark,
                       modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                       text = "Tu progreso y hábitos se respaldan de forma segura en la nube.",
                       style = MaterialTheme.typography.bodySmall,
-                      color = eqColors.loginMuted
+                      color = loginMutedOnDark
                     )
                   }
                 }
@@ -1285,7 +1392,7 @@ fun LoginScreen(
               Icon(
                 imageVector = Icons.Outlined.VerifiedUser,
                 contentDescription = null,
-                tint = eqColors.loginMuted.copy(alpha = 0.8f),
+                tint = loginMutedOnDark.copy(alpha = 0.8f),
                 modifier = Modifier.size(13.dp)
               )
               Spacer(modifier = Modifier.width(6.dp))
@@ -1295,7 +1402,7 @@ fun LoginScreen(
                   lineHeight = 15.sp,
                   fontWeight = FontWeight.Normal
                 ),
-                color = eqColors.loginMuted.copy(alpha = 0.9f),
+                color = loginMutedOnDark.copy(alpha = 0.9f),
                 textAlign = TextAlign.Center
               )
             }
@@ -1313,15 +1420,15 @@ private fun authFieldColors() = OutlinedTextFieldDefaults.colors(
   focusedBorderColor = Color.Transparent,
   unfocusedBorderColor = Color.Transparent,
   disabledBorderColor = Color.Transparent,
-  focusedContainerColor = MaterialTheme.equilibrioColors.surfaceElevated,
-  unfocusedContainerColor = MaterialTheme.equilibrioColors.surfaceVariant,
-  disabledContainerColor = MaterialTheme.equilibrioColors.surfaceVariant,
-  focusedTextColor = MaterialTheme.equilibrioColors.textPrimary,
-  unfocusedTextColor = MaterialTheme.equilibrioColors.textPrimary,
-  disabledTextColor = MaterialTheme.equilibrioColors.textTertiary,
-  focusedLabelColor = MaterialTheme.equilibrioColors.accentPrimary,
-  unfocusedLabelColor = MaterialTheme.equilibrioColors.textSecondary,
-  cursorColor = MaterialTheme.equilibrioColors.accentPrimary
+  focusedContainerColor = Color(0xFF232621),
+  unfocusedContainerColor = Color(0xFF1C1F1A),
+  disabledContainerColor = Color(0xFF1C1F1A),
+  focusedTextColor = Color(0xFFF5F3EF),
+  unfocusedTextColor = Color(0xFFF5F3EF),
+  disabledTextColor = Color(0xFF8F8C86),
+  focusedLabelColor = SageAccent,
+  unfocusedLabelColor = Color(0xFFB9B6AF),
+  cursorColor = SageAccent
 )
 
 @Composable
@@ -1335,12 +1442,12 @@ private fun LoginModePill(
   val eqColors = MaterialTheme.equilibrioColors
   val interaction = rememberBounceInteractionSource()
   val bg by animateColorAsState(
-    targetValue = if (selected) eqColors.surfaceCard else Color.Transparent,
+    targetValue = if (selected) Color(0xFF2A2D27) else Color.Transparent,
     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     label = "login_mode_pill_$label"
   )
   val selectedScale by animateColorAsState(
-    targetValue = if (selected) eqColors.textPrimary else eqColors.textSecondary,
+    targetValue = if (selected) Color(0xFFF5F3EF) else Color(0xFFB9B6AF),
     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     label = "login_mode_pill_text_$label"
   )
@@ -1368,6 +1475,79 @@ private fun LoginModePill(
         maxLines = 1
       )
     }
+  }
+}
+
+/**
+ * Frases de bienvenida: van rotando cada ~1.8 s con una transición vertical
+ * (la actual sale hacia arriba y la siguiente entra desde abajo) usando springs.
+ * El énfasis es casi el del título, en serif editorial para acompañar a «Bienvenido».
+ */
+private val WelcomePhrases: List<String> = listOf(
+  "Un paso cada día.",
+  "Tu equilibrio, a tu ritmo.",
+  "Pequeños hábitos, grandes cambios.",
+  "Cuida tus 6 dimensiones.",
+  "Hoy es un buen día para empezar.",
+  "Lo que repites te construye.",
+  "Respira, planifica, actúa.",
+  "Tu progreso también se guarda.",
+  "Menos ruido, más foco.",
+  "Constancia antes que perfección.",
+  "Cada acción suma a tu hexágono.",
+  "Elige una misión y hazla.",
+  "Tu bienestar merece prioridad.",
+  "Avanzar despacio también es avanzar.",
+  "Dormir bien también es progresar.",
+  "Muévete: tu cuerpo escucha.",
+  "Agradece lo que ya tienes.",
+  "Aprende algo nuevo hoy.",
+  "Conéctate con quien te suma.",
+  "Tu mejor versión se entrena."
+)
+
+@Composable
+private fun WelcomePhraseCarousel(
+  animScale: Float,
+  modifier: Modifier = Modifier
+) {
+  var phraseIndex by remember { mutableIntStateOf(0) }
+
+  LaunchedEffect(animScale) {
+    if (animScale <= 0f) return@LaunchedEffect
+    while (true) {
+      delay(1800)
+      phraseIndex = (phraseIndex + 1) % WelcomePhrases.size
+    }
+  }
+
+  AnimatedContent(
+    targetState = phraseIndex,
+    transitionSpec = {
+      val moveSpec = equilibrioSpring<IntOffset>(animScale, dampingRatio = 0.82f, stiffness = 260f)
+      (slideInVertically(initialOffsetY = { it }) { it } + fadeIn(equilibrioTween(260, animScale))) togetherWith
+        (slideOutVertically(targetOffsetY = { -it }) { -it } + fadeOut(equilibrioTween(180, animScale)))
+    },
+    label = "welcome_phrase_carousel",
+    modifier = modifier
+  ) { index ->
+    Text(
+      text = WelcomePhrases[index % WelcomePhrases.size],
+      style = MaterialTheme.typography.headlineSmall.copy(
+        fontFamily = EditorialSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.2).sp
+      ),
+      color = Color(0xFFE9E6DF),
+      textAlign = TextAlign.Center,
+      maxLines = 2,
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 8.dp)
+        .testTag("login_rotating_phrase")
+    )
   }
 }
 
