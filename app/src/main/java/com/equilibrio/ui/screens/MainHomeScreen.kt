@@ -131,7 +131,7 @@ import com.equilibrio.ui.components.equilibrioTween
 import com.equilibrio.ui.components.formatReadableReflectionDate
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.FrauncesDisplay
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.equilibrioColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -1001,6 +1001,9 @@ fun MainHomeScreen(
         onUpdateProfilePhoto = { newPhotoUri ->
           onUpdateProfilePhoto(newPhotoUri)
         },
+        onUpdateGoal = { newGoal ->
+          onUpdateGoal(newGoal)
+        },
         onShowFeedback = { message ->
           transientToastMessage = message
         },
@@ -1269,7 +1272,7 @@ fun MainHomeScreen(
               Text(
                 text = popupMessage.title,
                 style = MaterialTheme.typography.displayLarge.copy(
-                  fontFamily = FrauncesDisplay,
+                  fontFamily = Manrope,
                   fontSize = 28.sp,
                   lineHeight = 33.sp,
                   fontWeight = FontWeight.Bold

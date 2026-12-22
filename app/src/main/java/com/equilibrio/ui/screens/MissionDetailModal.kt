@@ -259,22 +259,34 @@ fun MissionDetailModal(
             verticalArrangement = Arrangement.spacedBy(14.dp)
           ) {
             StaggeredEntrance(index = 0) {
-              Text(
-                text = mission.title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                  fontWeight = FontWeight.Bold,
-                  lineHeight = 26.sp
-                ),
-                color = eqColors.textPrimary
-              )
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  text = mission.title,
+                  style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 34.sp
+                  ),
+                  color = eqColors.textPrimary
+                )
+                Box(
+                  modifier = Modifier
+                    .width(44.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(accentColor)
+                )
+              }
             }
 
-            StaggeredEntrance(index = 1) {
-              Text(
-                text = mission.description,
-                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
-                color = eqColors.textSecondary
-              )
+            // Descripción solo si aporta algo distinto al título.
+            if (!mission.description.isBlank() && !mission.description.equals(mission.title, ignoreCase = true)) {
+              StaggeredEntrance(index = 1) {
+                Text(
+                  text = mission.description,
+                  style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp),
+                  color = eqColors.textSecondary
+                )
+              }
             }
 
             // Duración, EXP y frecuencia
@@ -384,7 +396,8 @@ fun MissionDetailModal(
             // ¿Cómo hacerlo?
             Surface(
               shape = RoundedCornerShape(18.dp),
-              color = eqColors.surfaceVariant,
+              color = eqColors.surfaceCard,
+              border = androidx.compose.foundation.BorderStroke(0.8.dp, eqColors.hairlineBorder),
               modifier = Modifier.fillMaxWidth()
             ) {
               Column(modifier = Modifier.padding(16.dp)) {
@@ -393,13 +406,13 @@ fun MissionDetailModal(
                     modifier = Modifier
                       .size(28.dp)
                       .clip(CircleShape)
-                      .background(eqColors.surfaceElevated),
+                      .background(accentColor.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                   ) {
                     Icon(
                       imageVector = Icons.Outlined.FormatListNumbered,
                       contentDescription = null,
-                      tint = eqColors.accentPrimary,
+                      tint = accentColor,
                       modifier = Modifier.size(16.dp)
                     )
                   }
@@ -651,7 +664,7 @@ fun MissionDetailModal(
                 },
                 enabled = !isOffDayHabit && !isActionInFlight,
                 interactionSource = primaryInteraction,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                   containerColor = eqColors.accentPrimary,
                   contentColor = eqColors.onAccentPrimary,
@@ -695,7 +708,7 @@ fun MissionDetailModal(
                 },
                 enabled = !isActionInFlight,
                 interactionSource = saveInteraction,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                   containerColor = eqColors.surfaceVariant,
                   contentColor = eqColors.accentText
@@ -740,7 +753,7 @@ fun MissionDetailModal(
                   },
                   enabled = !isActionInFlight,
                   interactionSource = pauseInteraction,
-                  shape = RoundedCornerShape(18.dp),
+                  shape = RoundedCornerShape(50),
                   colors = ButtonDefaults.buttonColors(
                     containerColor = if (isPausedToday) {
                       eqColors.accentPrimary.copy(alpha = 0.16f)

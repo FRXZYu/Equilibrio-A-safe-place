@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1191,9 +1194,23 @@ internal fun CompactMissionCard(
       .bouncyScale(cardInteraction, scaleDown = 0.96f)
       .testTag("mission_card_${mission.id}")
   ) {
+    // Vista previa: barra de acento + contenido + ojo circular.
+    Row(modifier = Modifier.height(IntrinsicSize.Max)) {
+      Box(
+        modifier = Modifier
+          .width(4.dp)
+          .fillMaxHeight()
+          .background(
+            if (mission.isCompleted || isOffDayHabit) {
+              eqColors.completedSubtitle.copy(alpha = 0.7f)
+            } else {
+              dimColor.copy(alpha = 0.9f)
+            }
+          )
+      )
     Row(
       modifier = Modifier
-        .fillMaxWidth()
+        .weight(1f)
         .padding(horizontal = 14.dp, vertical = 12.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically
@@ -1252,7 +1269,7 @@ internal fun CompactMissionCard(
           text = mission.title,
           style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
           color = if (mission.isCompleted || isOffDayHabit) eqColors.completedTitle else eqColors.textPrimary,
-          maxLines = 1,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis
         )
 
@@ -1285,33 +1302,30 @@ internal fun CompactMissionCard(
       Spacer(modifier = Modifier.width(10.dp))
 
       if (!mission.isCompleted && !isOffDayHabit) {
-        Button(
+        // Vista previa: círculo con el ojo (antes era un botón de texto «Ver más»).
+        Surface(
           onClick = onContinue,
           interactionSource = btnInteraction,
-          shape = RoundedCornerShape(50),
-          elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-          colors = ButtonDefaults.buttonColors(
-            containerColor = eqColors.surfaceVariant,
-            contentColor = eqColors.textPrimary
-          ),
-          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+          shape = CircleShape,
+          color = eqColors.surfaceVariant,
+          border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
           modifier = Modifier
-            .height(34.dp)
-            .bouncyScale(btnInteraction, scaleDown = 0.96f)
+            .size(38.dp)
+            .minimumInteractiveComponentSize()
+            .bouncyScale(btnInteraction, scaleDown = 0.92f)
             .testTag("btn_continue_mission_${mission.id}")
         ) {
-          Text(
-            text = "Ver más",
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
-          )
-          Spacer(modifier = Modifier.width(4.dp))
-          Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-            contentDescription = null,
-            modifier = Modifier.size(13.dp)
-          )
+          Box(contentAlignment = Alignment.Center) {
+            Icon(
+              imageVector = Icons.Outlined.Visibility,
+              contentDescription = "Vista previa",
+              tint = eqColors.textPrimary,
+              modifier = Modifier.size(18.dp)
+            )
+          }
         }
       }
+    }
     }
   }
 }

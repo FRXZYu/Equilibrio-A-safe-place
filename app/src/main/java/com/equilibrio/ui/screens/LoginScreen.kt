@@ -127,7 +127,7 @@ import com.equilibrio.ui.components.equilibrioSpring
 import com.equilibrio.ui.components.equilibrioTween
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.SageAccent
 import com.equilibrio.ui.theme.SageAccentSoft
 import com.equilibrio.ui.theme.GoogleBrandBlue
@@ -1006,7 +1006,7 @@ fun LoginScreen(
                 ) {
                   Text(
                     text = if (activeIsSignUp) "Crea tu cuenta\ncon correo" else "Inicia sesión\ncon tu correo",
-                    fontFamily = EditorialSerif,
+                    fontFamily = Manrope,
                     fontWeight = FontWeight.Medium,
                     fontSize = 30.sp,
                     lineHeight = 36.sp,
@@ -1558,7 +1558,7 @@ private fun WelcomePhraseCarousel(
     Text(
       text = WelcomePhrases[index % WelcomePhrases.size],
       style = MaterialTheme.typography.headlineSmall.copy(
-        fontFamily = EditorialSerif,
+        fontFamily = Manrope,
         fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 34.sp,

@@ -17,6 +17,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -365,6 +367,10 @@ object CloudSyncHelper : CloudSyncGateway {
         }
       }
       userRef.delete().await()
+      // Foto completa en Storage, si existe.
+      runCatching {
+        FirebaseStorage.getInstance().reference.child("users/$uid/profile/avatar.jpg").delete().await()
+      }
     }
   }
 
@@ -471,14 +477,28 @@ object CloudSyncHelper : CloudSyncGateway {
         val email = appPrefs.accountEmail.ifBlank { user.email.orEmpty() }.take(200)
         val safeName = profile.name.trim().ifBlank { user.displayName?.trim() ?: "Equilibrio" }.take(100)
         val safePhoto = (durablePhoto ?: profile.photoUri)?.takeIf { it.isNotBlank() }?.take(1000)
-        val photoBase64 = ProfilePhotoStorage.encodePhotoThumbnailBase64(appContext, safePhoto)
-          ?.takeIf { it.length <= ProfilePhotoStorage.MAX_CLOUD_BASE64_CHARS }
+        val docRef = db.collection("users").document(uid)
+        val existingSnapshot = docRef.get().await()
+        // Foto completa en Storage (misma calidad); si falla, Base64 adaptativo.
+        val storagePhotoUrl = uploadProfilePhotoToStorage(
+          context = appContext,
+          uid = uid,
+          photoUri = safePhoto,
+          existingCloudPhotoUri = existingSnapshot.getString("photoUri")
+        )
+        val cloudPhotoUri = storagePhotoUrl ?: safePhoto
+        val photoBase64 = if (storagePhotoUrl != null) {
+          null
+        } else {
+          ProfilePhotoStorage.encodePhotoThumbnailBase64(appContext, safePhoto)
+            ?.takeIf { it.length <= ProfilePhotoStorage.MAX_CLOUD_BASE64_CHARS }
+        }
         val assessmentLastUpdated = repo.readAssessmentLastUpdatedMillis().coerceAtLeast(0L)
 
         val baseFields = mutableMapOf<String, Any?>(
           "email" to email,
           "name" to safeName,
-          "photoUri" to safePhoto,
+          "photoUri" to cloudPhotoUri,
           "photoBase64" to photoBase64,
           "birthDate" to profile.birthDate.trim().take(20),
           "zodiacSign" to profile.zodiacSign.trim().take(40),
@@ -508,8 +528,6 @@ object CloudSyncHelper : CloudSyncGateway {
         )
         val createCleanFields = baseFields.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
 
-        val docRef = db.collection("users").document(uid)
-        val existingSnapshot = docRef.get().await()
         if (!existingSnapshot.exists() || existingSnapshot.getTimestamp("createdAt") == null) {
           val createPayload = createCleanFields.toMutableMap()
           createPayload["uid"] = uid
@@ -536,6 +554,38 @@ object CloudSyncHelper : CloudSyncGateway {
         Result.failure(e)
       }
     }
+  }
+
+  /**
+   * Sube la foto local completa a Storage y devuelve su URL de descarga.
+   * Si el archivo no cambió desde la última subida satisfactoria, reutiliza la URL.
+   * Cualquier fallo devuelve null y la sincronización usa el respaldo Base64.
+   */
+  private suspend fun uploadProfilePhotoToStorage(
+    context: Context,
+    uid: String,
+    photoUri: String?,
+    existingCloudPhotoUri: String?
+  ): String? {
+    val appContext = context.applicationContext
+    if (photoUri.isNullOrBlank() || !photoUri.startsWith("file://", ignoreCase = true)) return null
+    val hash = ProfilePhotoStorage.localFileHash(appContext, photoUri) ?: return null
+    val lastUploaded = ProfilePhotoStorage.lastUploadedPhoto(appContext)
+    if (
+      lastUploaded != null &&
+      lastUploaded.first == hash &&
+      existingCloudPhotoUri == lastUploaded.second
+    ) {
+      return lastUploaded.second
+    }
+    return runCatching {
+      val ref = FirebaseStorage.getInstance().reference.child("users/$uid/profile/avatar.jpg")
+      val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
+      ref.putFile(android.net.Uri.parse(photoUri), metadata).await()
+      val url = ref.downloadUrl.await().toString()
+      ProfilePhotoStorage.rememberUploadedPhoto(appContext, hash, url)
+      url
+    }.getOrNull()
   }
 
   fun syncCustomMissionInBackground(context: Context, mission: MissionEntity) {

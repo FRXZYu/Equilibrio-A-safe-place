@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.equilibrio.ui.components.AmbientLights
 import com.equilibrio.ui.components.ExpandedHexagonRadarChart
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.equilibrioColors
 import kotlin.math.max
 
@@ -120,7 +120,7 @@ fun TransitionScreen(
         Text(
           text = "Preparando tu hexágono",
           style = MaterialTheme.typography.titleLarge.copy(
-            fontFamily = EditorialSerif,
+            fontFamily = Manrope,
             fontWeight = FontWeight.Bold
           ),
           color = eqColors.textPrimary,

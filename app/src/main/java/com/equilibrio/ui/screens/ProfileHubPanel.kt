@@ -1,11 +1,24 @@
 package com.equilibrio.ui.screens
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,9 +46,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.EventRepeat
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -43,6 +56,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
@@ -114,7 +128,7 @@ import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.equilibrioSpring
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.equilibrioColors
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -124,8 +138,10 @@ import dev.chrisbanes.haze.rememberHazeState
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val PROFILE_HERO_SHARED_KEY = "profile_avatar_hero"
 
@@ -164,7 +180,8 @@ internal fun ProfileHubPanel(
   onBack: () -> Unit,
   onSelectSection: (SettingsSection) -> Unit,
   onOpenSheet: (SettingsSheet) -> Unit,
-  onSaveProfileInline: (name: String) -> Unit,
+  onSaveProfileInline: (name: String, goal: String) -> Unit,
+  onUpdateProfilePhoto: (String?) -> Unit = {},
   onConnectCloud: (openEmailDirectly: Boolean) -> Unit = {},
   onSignOut: (() -> Unit)?,
   onDeleteAccount: (() -> Unit)? = null,
@@ -189,7 +206,23 @@ internal fun ProfileHubPanel(
   }
   var isEditingCard by remember { mutableStateOf(false) }
   var draftName by remember(userProfile.name) { mutableStateOf(userProfile.name) }
+  var draftGoal by remember(userProfile.monthlyGoal) { mutableStateOf(userProfile.monthlyGoal) }
   var imageLoadFailed by remember(resolvedPhotoUri) { mutableStateOf(false) }
+
+  // Cambiar la foto desde la esquina superior izquierda de la tarjeta.
+  val photoPickerLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.PickVisualMedia()
+  ) { pickedUri ->
+    if (pickedUri != null) {
+      scope.launch {
+        val durable = withContext(Dispatchers.IO) {
+          ProfilePhotoStorage.persistPickedPhotoToInternalStorage(context, pickedUri)
+            ?: pickedUri.toString()
+        }
+        onUpdateProfilePhoto(durable)
+      }
+    }
+  }
 
   // Animación de entrada de la tarjeta y nombre
   val cardEntryAnim = remember { Animatable(if (animScale <= 0f) 1f else 0f) }
@@ -291,7 +324,8 @@ internal fun ProfileHubPanel(
       .fillMaxSize()
       .background(eqColors.canvasBackground)
   ) {
-    val cardWidth = (maxWidth - 32.dp).coerceIn(220.dp, 320.dp)
+    // Misma anchura que las tarjetas de abajo (contenido con 16dp por lado).
+    val cardWidth = (maxWidth - 32.dp).coerceAtMost(600.dp)
     val cardHeight = cardWidth * 1.25f // Relación 4:5 a lo ancho del contenedor
     val expandedTopOffset = 58.dp
     val compactHeroHeight = 64.dp
@@ -462,16 +496,8 @@ internal fun ProfileHubPanel(
           }
         }
 
-        // TU CUENTA: Perfil, Tienda EXP, Sincronización, Apariencia
+        // TU CUENTA: Tienda EXP, Sincronización, Apariencia
         ProfileOptionGroup(title = "TU CUENTA") {
-          ProfileOptionRow(
-            icon = Icons.Outlined.Person,
-            title = "Perfil",
-            subtitle = "Nombre y foto de perfil",
-            onClick = { onSelectSection(SettingsSection.PROFILE) },
-            testTag = "settings_section_profile"
-          )
-          HorizontalDivider(thickness = 0.8.dp, color = eqColors.hairlineBorder)
           ProfileOptionRow(
             icon = Icons.Outlined.WorkspacePremium,
             title = "Tienda EXP",
@@ -528,14 +554,6 @@ internal fun ProfileHubPanel(
             subtitle = "Versión v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             onClick = { onOpenSheet(SettingsSheet.UPDATES) },
             testTag = "settings_section_updates"
-          )
-          HorizontalDivider(thickness = 0.8.dp, color = eqColors.hairlineBorder)
-          ProfileOptionRow(
-            icon = Icons.Outlined.ChatBubbleOutline,
-            title = "Mensajes",
-            subtitle = "Escribe el mensaje del día y el reto semanal",
-            onClick = { onOpenSheet(SettingsSheet.MESSAGES) },
-            testTag = "settings_section_messages"
           )
           HorizontalDivider(thickness = 0.8.dp, color = eqColors.hairlineBorder)
           ProfileOptionRow(
@@ -791,7 +809,7 @@ internal fun ProfileHubPanel(
         }
         .testTag("profile_hero_card")
     ) {
-      // Fondo fotográfico sin estiramiento, nítido a tamaño completo y con foco en el rostro
+      // Foto recortada al cuadro completo, centrada en el rostro: sin franjas ni blur.
       Box(
         modifier = Modifier
           .fillMaxSize()
@@ -807,8 +825,8 @@ internal fun ProfileHubPanel(
           AsyncImage(
             model = heroImageModel,
             contentDescription = "Foto de perfil",
-            contentScale = ContentScale.FillWidth,
-            alignment = BiasAlignment(0f, -0.35f),
+            contentScale = ContentScale.Crop,
+            alignment = BiasAlignment(0f, -0.25f),
             onError = { imageLoadFailed = true },
             modifier = Modifier
               .fillMaxSize()
@@ -818,7 +836,7 @@ internal fun ProfileHubPanel(
           Text(
             text = userProfile.name.trim().firstOrNull()?.uppercase() ?: "E",
             style = MaterialTheme.typography.displayLarge.copy(
-              fontFamily = EditorialSerif,
+              fontFamily = Manrope,
               fontSize = 72.sp,
               fontWeight = FontWeight.Bold
             ),
@@ -848,7 +866,8 @@ internal fun ProfileHubPanel(
           )
       )
 
-      // Botón Editar (solo icono con blur Haze) en la esquina superior derecha
+      // Botones de la tarjeta: cambiar foto (izquierda) y editar/guardar (derecha)
+      val photoInteraction = rememberBounceInteractionSource()
       val editInteraction = rememberBounceInteractionSource()
       val editBlurStyle = remember(eqColors.heroSurface) {
         HazeStyle(
@@ -857,6 +876,81 @@ internal fun ProfileHubPanel(
           blurRadius = 18.dp
         )
       }
+
+      // Cambiar foto: solo aparece al editar, con rebote spring.
+      AnimatedVisibility(
+        visible = isEditingCard,
+        enter = fadeIn() + scaleIn(
+          initialScale = 0.5f,
+          animationSpec = equilibrioSpring<Float>(animScale, dampingRatio = 0.55f, stiffness = 520f)
+        ),
+        exit = fadeOut() + scaleOut(
+          targetScale = 0.6f,
+          animationSpec = equilibrioSpring<Float>(animScale, dampingRatio = 0.8f, stiffness = 500f)
+        ),
+        modifier = Modifier.align(Alignment.TopStart)
+      ) {
+      Box(
+        modifier = Modifier
+          .padding(12.dp)
+          .graphicsLayer {
+            val p = (scrollState.value / collapseRangePx).coerceIn(0f, 1f)
+            val reveal = controlsRevealAnim.value.coerceIn(0f, 1f)
+            alpha = ((1f - p * 2.4f).coerceIn(0f, 1f)) * reveal
+            val s = lerp(0.92f, 1f, reveal)
+            scaleX = s
+            scaleY = s
+          }
+      ) {
+        Box(
+          modifier = Modifier
+            .size(48.dp)
+            .bouncyScale(
+              interactionSource = photoInteraction,
+              scaleDown = 0.96f,
+              dampingRatio = 0.75f,
+              stiffness = 400f
+            )
+            .clickable(
+              enabled = !isCollapsed,
+              interactionSource = photoInteraction,
+              indication = null,
+              onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                runCatching {
+                  photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                  )
+                }
+              }
+            )
+            .testTag("btn_profile_card_photo"),
+          contentAlignment = Alignment.Center
+        ) {
+          Box(
+            modifier = Modifier
+              .size(40.dp)
+              .clip(CircleShape)
+              .then(
+                if (supportsNativeBlur) {
+                  Modifier.hazeEffect(state = cardHazeState, style = editBlurStyle)
+                } else {
+                  Modifier.background(eqColors.heroSurface.copy(alpha = 0.78f))
+                }
+              ),
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.AddAPhoto,
+              contentDescription = "Cambiar foto de perfil",
+              tint = eqColors.onHeroSurface,
+              modifier = Modifier.size(18.dp)
+            )
+          }
+        }
+      }
+      }
+
       Box(
         modifier = Modifier
           .align(Alignment.TopEnd)
@@ -885,10 +979,14 @@ internal fun ProfileHubPanel(
               indication = null,
               onClick = {
                 if (isEditingCard) {
-                  draftName = userProfile.name
+                  val finalName = draftName.trim().ifBlank { userProfile.name.ifBlank { "Equilibrio" } }
+                  haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                  onSaveProfileInline(finalName, draftGoal.trim())
                   isEditingCard = false
                 } else {
                   draftName = userProfile.name
+                  draftGoal = userProfile.monthlyGoal
+                  haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                   isEditingCard = true
                 }
               }
@@ -909,18 +1007,49 @@ internal fun ProfileHubPanel(
               ),
             contentAlignment = Alignment.Center
           ) {
-            Icon(
-              imageVector = Icons.Default.Edit,
-              contentDescription = if (isEditingCard) "Cancelar edición" else "Editar perfil",
-              tint = eqColors.onHeroSurface,
-              modifier = Modifier.size(18.dp)
-            )
+            // El lápiz se transforma fluidamente en el ganchito de guardar.
+            AnimatedContent(
+              targetState = isEditingCard,
+              transitionSpec = {
+                (
+                  fadeIn() + scaleIn(
+                    initialScale = 0.55f,
+                    animationSpec = equilibrioSpring<Float>(animScale, dampingRatio = 0.6f, stiffness = 520f)
+                  )
+                  ) togetherWith (
+                  fadeOut() + scaleOut(
+                    targetScale = 0.55f,
+                    animationSpec = equilibrioSpring<Float>(animScale, dampingRatio = 0.8f, stiffness = 500f)
+                  )
+                  )
+              },
+              label = "profile_edit_check_morph"
+            ) { editing ->
+              Icon(
+                imageVector = if (editing) Icons.Rounded.Check else Icons.Default.Edit,
+                contentDescription = if (editing) "Guardar cambios" else "Editar perfil",
+                tint = eqColors.onHeroSurface,
+                modifier = Modifier.size(18.dp)
+              )
+            }
           }
         }
       }
 
-      // Contenido inferior izquierdo: Nombre (Playfair grande) o campo editable inline
+      // Contenido inferior: nombre y meta. Al editar, los campos aparecen debajo
+      // y el bloque entero se desplaza hacia arriba con spring (columna anclada abajo).
       val textLiftPx = with(density) { 10.dp.toPx() }
+      val fieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = eqColors.onHeroSurface.copy(alpha = 0.14f),
+        unfocusedContainerColor = eqColors.onHeroSurface.copy(alpha = 0.10f),
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        focusedTextColor = eqColors.onHeroSurface,
+        unfocusedTextColor = eqColors.onHeroSurface,
+        focusedLabelColor = eqColors.onHeroSurface.copy(alpha = 0.85f),
+        unfocusedLabelColor = eqColors.onHeroSurface.copy(alpha = 0.72f),
+        cursorColor = eqColors.onHeroSurface
+      )
       Column(
         modifier = Modifier
           .align(Alignment.BottomStart)
@@ -929,116 +1058,96 @@ internal fun ProfileHubPanel(
             val p = (scrollState.value / collapseRangePx).coerceIn(0f, 1f)
             alpha = (1f - p * 2.2f).coerceIn(0f, 1f)
           }
-          .padding(horizontal = 20.dp, vertical = 20.dp)
+          .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 30.dp)
           .animateContentSize(
             animationSpec = equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f)
           ),
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
-        if (!isEditingCard) {
-          Text(
-            text = userProfile.name.ifBlank { "Equilibrio" },
-            style = MaterialTheme.typography.displayLarge.copy(
-              fontFamily = EditorialSerif,
-              fontSize = 32.sp,
-              lineHeight = 37.sp,
-              fontWeight = FontWeight.Bold
-            ),
-            color = eqColors.onHeroSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-              .graphicsLayer {
-                val r = nameRevealAnim.value.coerceIn(0f, 1f)
-                alpha = r
-                translationY = (1f - r) * textLiftPx
-              }
-              .testTag("profile_card_name")
-          )
-        } else {
-          val fieldColors = TextFieldDefaults.colors(
-            focusedContainerColor = eqColors.onHeroSurface.copy(alpha = 0.14f),
-            unfocusedContainerColor = eqColors.onHeroSurface.copy(alpha = 0.10f),
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            focusedTextColor = eqColors.onHeroSurface,
-            unfocusedTextColor = eqColors.onHeroSurface,
-            focusedLabelColor = eqColors.onHeroSurface.copy(alpha = 0.85f),
-            unfocusedLabelColor = eqColors.onHeroSurface.copy(alpha = 0.72f),
-            cursorColor = eqColors.onHeroSurface
-          )
+        Text(
+          text = userProfile.name.ifBlank { "Equilibrio" },
+          style = MaterialTheme.typography.displayLarge.copy(
+            fontFamily = Manrope,
+            fontSize = 32.sp,
+            lineHeight = 37.sp,
+            fontWeight = FontWeight.Bold
+          ),
+          color = eqColors.onHeroSurface,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier
+            .graphicsLayer {
+              val r = nameRevealAnim.value.coerceIn(0f, 1f)
+              alpha = r
+              translationY = (1f - r) * textLiftPx
+            }
+            .testTag("profile_card_name")
+        )
 
-          TextField(
-            value = draftName,
-            onValueChange = { draftName = it },
-            label = { Text("Nombre") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            colors = fieldColors,
+        Text(
+          text = userProfile.monthlyGoal.ifBlank { "Define tu meta del mes" },
+          style = MaterialTheme.typography.bodyMedium,
+          color = eqColors.onHeroSurface.copy(alpha = 0.82f),
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier
+            .graphicsLayer {
+              val r = nameRevealAnim.value.coerceIn(0f, 1f)
+              alpha = r
+              translationY = (1f - r) * textLiftPx
+            }
+            .testTag("profile_card_goal")
+        )
+
+        AnimatedVisibility(
+          visible = isEditingCard,
+          enter = fadeIn() +
+            expandVertically(
+              animationSpec = equilibrioSpring(animScale, dampingRatio = 0.8f, stiffness = 380f)
+            ),
+          exit = fadeOut() +
+            shrinkVertically(
+              animationSpec = equilibrioSpring(animScale, dampingRatio = 0.85f, stiffness = 420f)
+            )
+        ) {
+          // El único elemento nuevo al editar: el cuadro con los dos campos.
+          // Los textos de nombre y meta de arriba se quedan y suben con spring.
+          Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = eqColors.onHeroSurface.copy(alpha = 0.12f),
+            border = BorderStroke(0.8.dp, eqColors.onHeroSurface.copy(alpha = 0.28f)),
             modifier = Modifier
               .fillMaxWidth()
-              .testTag("input_profile_card_name")
-          )
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically
+              .padding(top = 10.dp)
+              .testTag("profile_card_edit_box")
           ) {
-            val cancelInteraction = rememberBounceInteractionSource()
-            val saveInteraction = rememberBounceInteractionSource()
-
-            TextButton(
-              onClick = {
-                draftName = userProfile.name
-                isEditingCard = false
-              },
-              interactionSource = cancelInteraction,
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .bouncyScale(
-                  interactionSource = cancelInteraction,
-                  scaleDown = 0.96f,
-                  dampingRatio = 0.75f,
-                  stiffness = 400f
-                )
-                .testTag("btn_profile_card_cancel")
+            Column(
+              modifier = Modifier.padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-              Text(
-                text = "Cancelar",
-                color = eqColors.onHeroSurface.copy(alpha = 0.88f),
-                fontWeight = FontWeight.SemiBold
+              TextField(
+                value = draftName,
+                onValueChange = { draftName = it },
+                label = { Text("Nombre") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("input_profile_card_name")
               )
-            }
-
-            Button(
-              onClick = {
-                val finalName = draftName.trim().ifBlank { userProfile.name.ifBlank { "Equilibrio" } }
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onSaveProfileInline(finalName)
-                isEditingCard = false
-              },
-              enabled = draftName.isNotBlank(),
-              interactionSource = saveInteraction,
-              shape = RoundedCornerShape(50),
-              elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-              colors = ButtonDefaults.buttonColors(
-                containerColor = eqColors.ctaPill,
-                contentColor = eqColors.onCtaPill
-              ),
-              contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .bouncyScale(
-                  interactionSource = saveInteraction,
-                  scaleDown = 0.96f,
-                  dampingRatio = 0.75f,
-                  stiffness = 400f
-                )
-                .testTag("btn_profile_card_save")
-            ) {
-              Text("Guardar", fontWeight = FontWeight.Bold)
+              TextField(
+                value = draftGoal,
+                onValueChange = { draftGoal = it },
+                label = { Text("Meta personal") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors,
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("input_profile_card_goal")
+              )
             }
           }
         }

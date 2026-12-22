@@ -29,8 +29,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -116,7 +119,7 @@ import com.equilibrio.ui.components.equilibrioSpring
 import com.equilibrio.ui.components.equilibrioTween
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.equilibrioColors
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -272,8 +275,13 @@ fun HoySection(
         // Espacio reservado del hero superior expandido (solo título, reporte/avatar, % armonía y racha)
         Spacer(modifier = Modifier.height(expandedHeroHeight))
 
-        // Hexágono protagonista fijo en el flujo desplazable (sin colapso ni animación hacia la barra superior)
+        // Mensaje del día entre el bloque de armonía/racha y el hexágono.
         StaggeredEntrance(index = 0) {
+          DailyMessageBanner(message = dailyMessage)
+        }
+
+        // Hexágono protagonista fijo en el flujo desplazable (sin colapso ni animación hacia la barra superior)
+        StaggeredEntrance(index = 1) {
           Surface(
             shape = RoundedCornerShape(28.dp),
             color = eqColors.surfaceCard,
@@ -310,7 +318,7 @@ fun HoySection(
         } else if (dailyPlanEntries.isEmpty() || resolvedDailySlots.isEmpty()) {
           EquilibrioDailyDeckSkeleton()
         } else {
-          StaggeredEntrance(index = 1) {
+          StaggeredEntrance(index = 2) {
             Column(
               modifier = Modifier
                 .fillMaxWidth()
@@ -324,15 +332,7 @@ fun HoySection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
               ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                  Text(
-                    text = "HOY · ${dailyPlanEntries.size} ACCIONES",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                      fontWeight = FontWeight.Bold,
-                      letterSpacing = 1.2.sp
-                    ),
-                    color = eqColors.textTertiary
-                  )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                   Text(
                     text = if (allDailyCompleted) "Jornada cuidada" else "Tu paso siguiente",
                     style = MaterialTheme.typography.titleLarge,
@@ -343,7 +343,7 @@ fun HoySection(
                 Text(
                   text = "${completedDailySlots.size}/${dailyPlanEntries.size}",
                   style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = EditorialSerif,
+                    fontFamily = Manrope,
                     fontSize = 24.sp,
                     fontFeatureSettings = "tnum"
                   ),
@@ -415,7 +415,7 @@ fun HoySection(
                     Text(
                       text = "${userProfile.activeStreakDays}d",
                       style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = EditorialSerif,
+                        fontFamily = Manrope,
                         fontFeatureSettings = "tnum"
                       ),
                       color = eqColors.successStrongText
@@ -438,7 +438,6 @@ fun HoySection(
                     onToggleCompleteMission(activeDailySlot.mission)
                   },
                   onViewDetails = { onViewMissionDetails(activeDailySlot.mission) },
-                  onSwap = { onSwapDailyMission(activeDailySlot.slotIndex) },
                   onSwitchToTwoMinute = {
                     onSubstituteTwoMinute(activeDailySlot.slotIndex, activeDailySlot.mission.dimensionIndex)
                   }
@@ -448,12 +447,10 @@ fun HoySection(
                   slotIndex = 99,
                   mission = acceptedWeeklyChallenge,
                   badgeOverride = "RETO DE LA SEMANA",
-                  showSwap = false,
                   onPrimaryComplete = {
                     onToggleCompleteMission(acceptedWeeklyChallenge)
                   },
-                  onViewDetails = { onViewMissionDetails(acceptedWeeklyChallenge) },
-                  onSwap = {}
+                  onViewDetails = { onViewMissionDetails(acceptedWeeklyChallenge) }
                 )
               }
 
@@ -462,8 +459,7 @@ fun HoySection(
                 SubduedPendingMissionRow(
                   slotIndex = queued.slotIndex,
                   mission = queued.mission,
-                  onClick = { onViewMissionDetails(queued.mission) },
-                  onSwap = { onSwapDailyMission(queued.slotIndex) }
+                  onClick = { onViewMissionDetails(queued.mission) }
                 )
               }
 
@@ -472,9 +468,7 @@ fun HoySection(
                   slotIndex = 99,
                   mission = acceptedWeeklyChallenge,
                   subtitleOverride = "Reto semanal",
-                  showSwap = false,
-                  onClick = { onViewMissionDetails(acceptedWeeklyChallenge) },
-                  onSwap = {}
+                  onClick = { onViewMissionDetails(acceptedWeeklyChallenge) }
                 )
               }
 
@@ -510,10 +504,7 @@ fun HoySection(
           }
         }
 
-        // Mensaje del día: solo el texto, un poco más grande.
-        StaggeredEntrance(index = 2) {
-          DailyMessageBanner(message = dailyMessage)
-        }
+        // El mensaje del día vive arriba, entre el hero y el hexágono.
       }
     }
 
@@ -565,6 +556,10 @@ fun HoySection(
           .statusBarsPadding()
           .padding(horizontal = 20.dp)
           .height(animatedHeroHeight)
+          .graphicsLayer {
+            // Nada del hero puede desbordar la barra (ni arriba ni abajo).
+            clip = true
+          }
       ) {
         val contentWidthDp = maxWidth
         val halfCardWidth = ((contentWidthDp - 10.dp) / 2f).coerceAtLeast(120.dp)
@@ -619,7 +614,7 @@ fun HoySection(
               val titleScale = lerp(1f, 0.62f, p)
               scaleX = titleScale
               scaleY = titleScale
-              translationY = with(density) { lerp(12.dp.toPx(), 14.dp.toPx(), p) }
+              translationY = with(density) { lerp(12.dp.toPx(), 9.dp.toPx(), p) }
             }
         ) {
           Text(
@@ -749,9 +744,10 @@ fun HoySection(
           }
 
           Row(
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
               .align(Alignment.CenterStart)
+              .height(40.dp)
               .padding(start = 16.dp)
               .clickable(
                 interactionSource = harmonyContentInteraction,
@@ -764,7 +760,7 @@ fun HoySection(
             Text(
               text = "$animatedHarmony",
               style = MaterialTheme.typography.displayLarge.copy(
-                fontFamily = EditorialSerif,
+                fontFamily = Manrope,
                 fontSize = 38.sp,
                 lineHeight = 40.sp,
                 fontFeatureSettings = "tnum"
@@ -774,7 +770,7 @@ fun HoySection(
             Text(
               text = "%",
               style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = EditorialSerif,
+                fontFamily = Manrope,
                 lineHeight = 24.sp
               ),
               color = eqColors.accentText,
@@ -822,6 +818,7 @@ fun HoySection(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
               .align(Alignment.CenterStart)
+              .height(40.dp)
               .padding(start = 16.dp)
               .clickable(
                 interactionSource = streakContentInteraction,
@@ -840,7 +837,7 @@ fun HoySection(
             Text(
               text = "${userProfile.activeStreakDays}d",
               style = MaterialTheme.typography.headlineSmall.copy(
-                fontFamily = EditorialSerif,
+                fontFamily = Manrope,
                 fontFeatureSettings = "tnum"
               ),
               color = eqColors.textPrimary
@@ -857,11 +854,9 @@ private fun ActiveDailyMissionHeroCard(
   slotIndex: Int,
   mission: BalanceMission,
   badgeOverride: String? = null,
-  showSwap: Boolean = true,
   showTwoMinuteAction: Boolean = false,
   onPrimaryComplete: () -> Unit,
   onViewDetails: () -> Unit,
-  onSwap: () -> Unit,
   onSwitchToTwoMinute: () -> Unit = {}
 ) {
   val eqColors = MaterialTheme.equilibrioColors
@@ -871,7 +866,6 @@ private fun ActiveDailyMissionHeroCard(
   val cardInteraction = rememberBounceInteractionSource()
   val primaryCtaInteraction = rememberBounceInteractionSource()
   val detailInteraction = rememberBounceInteractionSource()
-  val swapInteraction = rememberBounceInteractionSource()
   val twoMinInteraction = rememberBounceInteractionSource()
 
   val scope = rememberCoroutineScope()
@@ -973,11 +967,19 @@ private fun ActiveDailyMissionHeroCard(
         .bouncyScale(cardInteraction, scaleDown = 0.96f)
         .testTag("daily_action_card_$slotIndex")
     ) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(20.dp)
-      ) {
+      // Vista previa: barra de acento de la dimensión + contenido en columna.
+      Row(modifier = Modifier.height(IntrinsicSize.Max)) {
+        Box(
+          modifier = Modifier
+            .width(4.dp)
+            .fillMaxHeight()
+            .background(dimColor.copy(alpha = if (isOffDayHabit) 0.45f else 0.9f))
+        )
+        Column(
+          modifier = Modifier
+            .weight(1f)
+            .padding(20.dp)
+        ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -1009,120 +1011,108 @@ private fun ActiveDailyMissionHeroCard(
             }
           }
 
-          if (showSwap || showTwoMinuteAction) {
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-              verticalAlignment = Alignment.CenterVertically
+          if (showTwoMinuteAction) {
+            Surface(
+              onClick = onSwitchToTwoMinute,
+              interactionSource = twoMinInteraction,
+              shape = RoundedCornerShape(50),
+              color = eqColors.surfaceVariant,
+              border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
+              modifier = Modifier
+                .bouncyScale(twoMinInteraction, scaleDown = 0.96f)
+                .testTag("btn_daily_two_min_$slotIndex")
             ) {
-              if (showTwoMinuteAction) {
-                Surface(
-                  onClick = onSwitchToTwoMinute,
-                  interactionSource = twoMinInteraction,
-                  shape = RoundedCornerShape(50),
-                  color = eqColors.surfaceVariant,
-                  border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
-                  modifier = Modifier
-                    .bouncyScale(twoMinInteraction, scaleDown = 0.96f)
-                    .testTag("btn_daily_two_min_$slotIndex")
-                ) {
-                  Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                  ) {
-                    Icon(
-                      imageVector = Icons.Outlined.Timer,
-                      contentDescription = "Versión de 2 minutos",
-                      tint = eqColors.accentText,
-                      modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                      text = "Solo 2 min",
-                      style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                      color = eqColors.textPrimary
-                    )
-                  }
-                }
-              }
-
-              if (showSwap) {
-                Surface(
-                  onClick = onSwap,
-                  interactionSource = swapInteraction,
-                  shape = RoundedCornerShape(50),
-                  color = eqColors.surfaceVariant,
-                  border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
-                  modifier = Modifier
-                    .bouncyScale(swapInteraction, scaleDown = 0.96f)
-                    .testTag("btn_daily_swap_$slotIndex")
-                ) {
-                  Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                  ) {
-                    Icon(
-                      imageVector = Icons.Outlined.SwapHoriz,
-                      contentDescription = "Cambiar misión",
-                      tint = eqColors.textSecondary,
-                      modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                      text = "Cambiar",
-                      style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                      color = eqColors.textSecondary
-                    )
-                  }
-                }
+              Row(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.Timer,
+                  contentDescription = "Versión de 2 minutos",
+                  tint = eqColors.accentText,
+                  modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                  text = "Solo 2 min",
+                  style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                  color = eqColors.textPrimary
+                )
               }
             }
           }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
+        // 1) La acción manda: título grande y directo.
         Text(
           text = mission.title,
-          style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+          style = MaterialTheme.typography.headlineSmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 29.sp
+          ),
           color = eqColors.textPrimary,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-          text = mission.summary.ifEmpty { mission.description },
-          style = MaterialTheme.typography.bodyMedium,
-          color = eqColors.textSecondary,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp)
+        // 2) Apoyo en una sola idea, solo si aporta algo distinto al título.
+        val supportingText = mission.summary.ifEmpty { mission.description }.trim()
+        if (
+          supportingText.isNotBlank() &&
+          !supportingText.equals(mission.title.trim(), ignoreCase = true)
         ) {
-          Icon(
-            imageVector = if (isOffDayHabit) Icons.Outlined.EventRepeat else Icons.Outlined.Schedule,
-            contentDescription = null,
-            tint = eqColors.textTertiary,
-            modifier = Modifier.size(14.dp)
-          )
+          Spacer(modifier = Modifier.height(6.dp))
           Text(
-            text = if (isOffDayHabit) {
-              "Programado · ${mission.nextHabitDayLabel ?: "pronto"}"
-            } else {
-              mission.durationLabel
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = eqColors.textTertiary
+            text = supportingText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = eqColors.textSecondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
           )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        // 3) Meta rápida de leer: duración · frecuencia.
+        Spacer(modifier = Modifier.height(10.dp))
+        val metaText = if (isOffDayHabit) {
+          "Programado · ${mission.nextHabitDayLabel ?: "pronto"}"
+        } else {
+          listOf(mission.durationLabel.trim(), mission.frequency.trim())
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .joinToString(" · ")
+            .ifBlank { "A tu ritmo" }
+        }
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+          Surface(
+            shape = RoundedCornerShape(50),
+            color = eqColors.surfaceVariant
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              Icon(
+                imageVector = if (isOffDayHabit) Icons.Outlined.EventRepeat else Icons.Outlined.Schedule,
+                contentDescription = null,
+                tint = eqColors.textSecondary,
+                modifier = Modifier.size(14.dp)
+              )
+              Text(
+                text = metaText,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = eqColors.textSecondary
+              )
+            }
+          }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -1174,35 +1164,28 @@ private fun ActiveDailyMissionHeroCard(
             )
           }
 
+          // Vista previa: botón circular con el ojo, acompaña al primario.
           Surface(
             onClick = onViewDetails,
             interactionSource = detailInteraction,
-            shape = RoundedCornerShape(50),
+            shape = CircleShape,
             color = eqColors.surfaceVariant,
             border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
             modifier = Modifier
-              .height(48.dp)
-              .bouncyScale(detailInteraction, scaleDown = 0.96f)
+              .size(48.dp)
+              .bouncyScale(detailInteraction, scaleDown = 0.94f)
               .testTag("btn_daily_details_$slotIndex")
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 16.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(
-                text = "Detalle",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = eqColors.textPrimary
-              )
-              Spacer(modifier = Modifier.width(4.dp))
+            Box(contentAlignment = Alignment.Center) {
               Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
+                imageVector = Icons.Outlined.Visibility,
+                contentDescription = "Vista previa",
                 tint = eqColors.textPrimary,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(20.dp)
               )
             }
           }
+        }
         }
       }
     }
@@ -1214,14 +1197,11 @@ private fun SubduedPendingMissionRow(
   slotIndex: Int,
   mission: BalanceMission,
   subtitleOverride: String? = null,
-  showSwap: Boolean = true,
-  onClick: () -> Unit,
-  onSwap: () -> Unit
+  onClick: () -> Unit
 ) {
   val eqColors = MaterialTheme.equilibrioColors
   val dimColor = eqColors.dimensionColor(mission.dimensionIndex)
   val rowInteraction = rememberBounceInteractionSource()
-  val swapInteraction = rememberBounceInteractionSource()
 
   Surface(
     onClick = onClick,
@@ -1255,8 +1235,8 @@ private fun SubduedPendingMissionRow(
         Column {
           Text(
             text = mission.title,
-            style = MaterialTheme.typography.titleSmall,
-            color = eqColors.textSecondary,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = eqColors.textPrimary.copy(alpha = 0.85f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
           )
@@ -1267,28 +1247,6 @@ private fun SubduedPendingMissionRow(
             color = eqColors.textTertiary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
-          )
-        }
-      }
-
-      if (showSwap) {
-        Surface(
-          onClick = onSwap,
-          interactionSource = swapInteraction,
-          shape = RoundedCornerShape(50),
-          color = eqColors.surfaceVariant,
-          modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .bouncyScale(swapInteraction, scaleDown = 0.96f)
-            .testTag("btn_daily_swap_$slotIndex")
-        ) {
-          Icon(
-            imageVector = Icons.Outlined.SwapHoriz,
-            contentDescription = "Cambiar misión",
-            tint = eqColors.textTertiary,
-            modifier = Modifier
-              .padding(8.dp)
-              .size(16.dp)
           )
         }
       }
@@ -1368,15 +1326,15 @@ private fun DailyMessageBanner(message: String) {
   ) {
     Text(
       text = message,
-      style = MaterialTheme.typography.titleLarge.copy(
-        fontFamily = EditorialSerif,
+      style = MaterialTheme.typography.titleMedium.copy(
+        fontFamily = Manrope,
         fontWeight = FontWeight.Medium,
-        fontStyle = FontStyle.Italic,
-        lineHeight = 30.sp
+        fontSize = 18.sp,
+        lineHeight = 25.sp
       ),
       color = eqColors.textPrimary,
       textAlign = TextAlign.Center,
-      modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp)
+      modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
     )
   }
 }

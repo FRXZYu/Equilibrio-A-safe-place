@@ -19,9 +19,14 @@ import java.io.FileOutputStream
 object ProfilePhotoStorage {
   private const val DIR_NAME = "profile_photos"
   private const val MAX_INTERNAL_EDGE_PX = 1600
-  private const val MAX_CLOUD_THUMB_EDGE_PX = 512
+  // Bordes probados de mayor a menor para el respaldo Base64: se usa el mayor
+  // que quepa en el presupuesto sin perder la foto.
+  private val CLOUD_BASE64_MAX_EDGES_PX = intArrayOf(1440, 1024, 768, 512)
   private const val MAX_SOURCE_BYTES = 16 * 1024 * 1024
   private const val MAX_CLOUD_JPEG_BYTES = 108_000
+  private const val UPLOAD_PREFS = "profile_photo_upload"
+  private const val KEY_UPLOADED_HASH = "hash"
+  private const val KEY_UPLOADED_URL = "url"
   const val MAX_CLOUD_BASE64_CHARS = 150_000
   private val GOOGLE_SIZE_SUFFIX_REGEX = Regex("=s\\d+(-c)?(?=($|[&#?]))")
   private val GOOGLE_PATH_SIZE_REGEX = Regex("/s\\d+-c/")
@@ -36,8 +41,8 @@ object ProfilePhotoStorage {
     if (!trimmed.contains("googleusercontent.com", ignoreCase = true)) {
       return trimmed
     }
-    val upgradedQuery = trimmed.replace(GOOGLE_SIZE_SUFFIX_REGEX, "=s1024-c")
-    return upgradedQuery.replace(GOOGLE_PATH_SIZE_REGEX, "/s1024-c/")
+    val upgradedQuery = trimmed.replace(GOOGLE_SIZE_SUFFIX_REGEX, "=s2048-c")
+    return upgradedQuery.replace(GOOGLE_PATH_SIZE_REGEX, "/s2048-c/")
   }
 
   private fun photosDir(context: Context): File {
@@ -108,22 +113,61 @@ object ProfilePhotoStorage {
     val rawBytes = readUriBytesBounded(context.applicationContext, parsed) ?: return null
     if (rawBytes.isEmpty()) return null
 
-    val thumbBitmap = decodeScaledBitmap(rawBytes, MAX_CLOUD_THUMB_EDGE_PX)
-    val jpegBytes: ByteArray? = if (thumbBitmap != null) {
-      try {
-        compressBitmapUnderBudget(thumbBitmap, MAX_CLOUD_JPEG_BYTES)
+    // Se prueba de la resolución mayor a la menor y se conserva la primera que
+    // quepa en el presupuesto: la foto restaurada se ve lo mejor posible.
+    for (edgePx in CLOUD_BASE64_MAX_EDGES_PX) {
+      val bitmap = decodeScaledBitmap(rawBytes, edgePx) ?: continue
+      val jpegBytes = try {
+        compressBitmapUnderBudget(bitmap, MAX_CLOUD_JPEG_BYTES)
       } finally {
-        thumbBitmap.recycle()
+        bitmap.recycle()
       }
-    } else if (rawBytes.size <= MAX_CLOUD_JPEG_BYTES) {
-      rawBytes
-    } else {
-      null
+      if (jpegBytes != null && jpegBytes.isNotEmpty()) {
+        val encoded = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        if (encoded.length <= MAX_CLOUD_BASE64_CHARS) return encoded
+      }
     }
 
-    if (jpegBytes == null || jpegBytes.isEmpty()) return null
-    val encoded = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
-    return encoded.takeIf { it.length <= MAX_CLOUD_BASE64_CHARS }
+    if (rawBytes.size <= MAX_CLOUD_JPEG_BYTES) {
+      val encoded = Base64.encodeToString(rawBytes, Base64.NO_WRAP)
+      return encoded.takeIf { it.length <= MAX_CLOUD_BASE64_CHARS }
+    }
+    return null
+  }
+
+  /** MD5 del archivo local, para saber si ya se subió tal cual a Storage. */
+  fun localFileHash(context: Context, photoUri: String?): String? {
+    if (photoUri.isNullOrBlank() || !photoUri.startsWith("file://", ignoreCase = true)) return null
+    val path = runCatching { Uri.parse(photoUri).path }.getOrNull() ?: return null
+    val file = File(path)
+    if (!file.exists() || file.length() <= 0L) return null
+    return runCatching {
+      val digest = java.security.MessageDigest.getInstance("MD5")
+      file.inputStream().use { input ->
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+          val read = input.read(buffer)
+          if (read <= 0) break
+          digest.update(buffer, 0, read)
+        }
+      }
+      digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+  }
+
+  fun lastUploadedPhoto(context: Context): Pair<String, String>? {
+    val prefs = context.applicationContext.getSharedPreferences(UPLOAD_PREFS, Context.MODE_PRIVATE)
+    val hash = prefs.getString(KEY_UPLOADED_HASH, null)?.takeIf { it.isNotBlank() } ?: return null
+    val url = prefs.getString(KEY_UPLOADED_URL, null)?.takeIf { it.isNotBlank() } ?: return null
+    return hash to url
+  }
+
+  fun rememberUploadedPhoto(context: Context, hash: String, url: String) {
+    context.applicationContext.getSharedPreferences(UPLOAD_PREFS, Context.MODE_PRIVATE)
+      .edit()
+      .putString(KEY_UPLOADED_HASH, hash)
+      .putString(KEY_UPLOADED_URL, url)
+      .apply()
   }
 
   fun restorePhotoFromCloudBackup(
@@ -132,6 +176,14 @@ object ProfilePhotoStorage {
     photoBase64: String?
   ): String? {
     val appContext = context.applicationContext
+    // La foto completa en Storage manda: se conserva la calidad original.
+    val trimmedUri = cloudPhotoUri?.trim().orEmpty()
+    if (
+      trimmedUri.startsWith("https://", ignoreCase = true) &&
+      trimmedUri.contains("firebasestorage.googleapis.com", ignoreCase = true)
+    ) {
+      return trimmedUri.take(1000)
+    }
     if (!photoBase64.isNullOrBlank()) {
       val bytes = runCatching { Base64.decode(photoBase64, Base64.DEFAULT) }.getOrNull()
       if (bytes != null && bytes.isNotEmpty()) {
@@ -188,6 +240,8 @@ object ProfilePhotoStorage {
   fun clearLocalProfilePhotos(context: Context) {
     runCatching {
       File(context.applicationContext.filesDir, DIR_NAME).deleteRecursively()
+      context.applicationContext.getSharedPreferences(UPLOAD_PREFS, Context.MODE_PRIVATE)
+        .edit().clear().apply()
     }
   }
 

@@ -326,5 +326,20 @@ service cloud.firestore {
         allow write: if isOwner(userId);
       }
     }
+
+    // Contenido vivo compartido: lo edita el autor desde la consola de Firebase
+    // (la consola no pasa por reglas) y todos los usuarios con sesión lo leen.
+    match /contentMessages/{key} {
+      allow read: if isSignedIn();
+    }
+    match /contentWeekly/{key} {
+      allow read: if isSignedIn();
+    }
+    match /contentIdeas/{key} {
+      allow read: if isSignedIn();
+    }
+    match /contentBadges/{key} {
+      allow read: if isSignedIn();
+    }
   }
 }

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Hexagon
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +75,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import com.equilibrio.data.RemoteContentRepository
 import com.equilibrio.model.GamificationStats
+import com.equilibrio.model.RemoteBadge
 import com.equilibrio.model.UserProfile
 import com.equilibrio.ui.components.MorphCheckBadge
 import com.equilibrio.ui.components.StaggeredEntrance
@@ -104,7 +108,8 @@ private fun buildAchievementBadges(
   activeStreakDays: Int,
   customMissionsCount: Int,
   liveHarmonyPercentage: Int,
-  realScores: Map<Int, Int>
+  realScores: Map<Int, Int>,
+  remoteBadges: List<RemoteBadge> = emptyList()
 ): List<AchievementBadgeItem> {
   val safeCompletions = completionsCount.coerceAtLeast(0)
   val safeStreak = activeStreakDays.coerceAtLeast(0)
@@ -112,7 +117,7 @@ private fun buildAchievementBadges(
   val safeHarmony = liveHarmonyPercentage.coerceIn(0, 100)
   val allDimsActive = (0..5).all { (realScores[it] ?: 0) >= 3 }
 
-  return listOf(
+  val localBadges = listOf(
     AchievementBadgeItem(
       id = "first_mission",
       title = "Primer Paso",
@@ -168,6 +173,44 @@ private fun buildAchievementBadges(
       progressFraction = (safeHarmony / 75f).coerceIn(0f, 1f)
     )
   )
+
+  // Insignias configuradas desde Firestore: se calculan con las mismas
+  // estadísticas locales y reemplazan a la local si comparten id.
+  val remoteItems = remoteBadges.map { badge ->
+    val value = when (badge.metric) {
+      "streak" -> safeStreak
+      "custom_missions" -> safeCustom
+      "harmony" -> safeHarmony
+      "dimension_score" -> realScores[badge.dimensionIndex] ?: 0
+      else -> safeCompletions
+    }.coerceAtLeast(0)
+    val threshold = badge.threshold.coerceAtLeast(1)
+    AchievementBadgeItem(
+      id = badge.id,
+      title = badge.title,
+      description = badge.description,
+      icon = remoteBadgeIcon(badge.iconKey),
+      unlocked = value >= threshold,
+      progressLabel = "${minOf(value, threshold)} / $threshold",
+      progressFraction = (value / threshold.toFloat()).coerceIn(0f, 1f)
+    )
+  }
+  val remoteById = remoteItems.associateBy { it.id }
+  val localIds = localBadges.map { it.id }.toSet()
+  return localBadges.map { remoteById[it.id] ?: it } + remoteItems.filter { it.id !in localIds }
+}
+
+/** Icono de una insignia remota por clave; si no se reconoce, usa el trofeo. */
+private fun remoteBadgeIcon(iconKey: String): ImageVector = when (iconKey.trim().lowercase()) {
+  "flame", "fire", "fuego", "streak", "racha" -> Icons.Outlined.LocalFireDepartment
+  "calendar", "calendario" -> Icons.Outlined.DateRange
+  "sparkle", "sparkles", "destello" -> Icons.Outlined.AutoAwesome
+  "hexagon", "hexagono", "hexágono" -> Icons.Outlined.Hexagon
+  "flag", "bandera" -> Icons.Outlined.Flag
+  "star", "estrella" -> Icons.Outlined.Star
+  "check", "check_circle", "logro" -> Icons.Outlined.CheckCircle
+  "crown", "corona", "premium" -> Icons.Outlined.WorkspacePremium
+  else -> Icons.Outlined.EmojiEvents
 }
 
 /**
@@ -197,6 +240,7 @@ fun LogrosSection(
   val animScale = rememberAnimatorDurationScale()
   val eqColors = MaterialTheme.equilibrioColors
   val density = LocalDensity.current
+  val context = LocalContext.current
   val supportsNativeBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
   val expPerLevel = GamificationStats.EXP_PER_LEVEL.coerceAtLeast(1)
@@ -204,19 +248,23 @@ fun LogrosSection(
   val expInCurrentLevel = safeTotalExp % expPerLevel
   val levelProgress = (expInCurrentLevel.toFloat() / expPerLevel.toFloat()).coerceIn(0f, 1f)
 
+  val remoteBadges = remember(context) { RemoteContentRepository.cachedBadges(context) }
+
   val badges = remember(
     completionsCount,
     userProfile.activeStreakDays,
     customMissionsCount,
     liveHarmonyPercentage,
-    realScores
+    realScores,
+    remoteBadges
   ) {
     buildAchievementBadges(
       completionsCount = completionsCount,
       activeStreakDays = userProfile.activeStreakDays,
       customMissionsCount = customMissionsCount,
       liveHarmonyPercentage = liveHarmonyPercentage,
-      realScores = realScores
+      realScores = realScores,
+      remoteBadges = remoteBadges
     )
   }
   val unlockedCount = remember(badges) { badges.count { it.unlocked } }

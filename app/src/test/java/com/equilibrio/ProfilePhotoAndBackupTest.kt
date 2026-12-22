@@ -275,11 +275,11 @@ class ProfilePhotoAndBackupTest {
   @Test
   fun resolveHighResPhotoUrl_upgradesGoogleAvatarSizeAndPreservesOtherUrls() {
     assertEquals(
-      "https://lh3.googleusercontent.com/a/ACg8ocK123=s1024-c",
+      "https://lh3.googleusercontent.com/a/ACg8ocK123=s2048-c",
       ProfilePhotoStorage.resolveHighResPhotoUrl("https://lh3.googleusercontent.com/a/ACg8ocK123=s96-c")
     )
     assertEquals(
-      "https://lh3.googleusercontent.com/a-/AOh14Gj/s1024-c/photo.jpg",
+      "https://lh3.googleusercontent.com/a-/AOh14Gj/s2048-c/photo.jpg",
       ProfilePhotoStorage.resolveHighResPhotoUrl("https://lh3.googleusercontent.com/a-/AOh14Gj/s96-c/photo.jpg")
     )
     assertEquals(

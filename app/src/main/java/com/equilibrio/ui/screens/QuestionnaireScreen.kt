@@ -97,7 +97,7 @@ import com.equilibrio.ui.components.bouncyClick
 import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.EquilibrioColors
 import com.equilibrio.ui.theme.EquilibrioShapes
 import com.equilibrio.ui.theme.equilibrioColors
@@ -334,7 +334,7 @@ fun QuestionnaireScreen(
                 Text(
                   text = stringResource(curSpec.promptRes),
                   style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = EditorialSerif,
+                    fontFamily = Manrope,
                     fontWeight = FontWeight.Bold,
                     lineHeight = 38.sp
                   ),
@@ -564,9 +564,8 @@ private fun QuoteBlock(
     Text(
       text = "“$phrase”",
       style = MaterialTheme.typography.headlineSmall.copy(
-        fontFamily = EditorialSerif,
+        fontFamily = Manrope,
         fontWeight = FontWeight.Medium,
-        fontStyle = FontStyle.Italic,
         lineHeight = 34.sp
       ),
       color = eqColors.textPrimary,

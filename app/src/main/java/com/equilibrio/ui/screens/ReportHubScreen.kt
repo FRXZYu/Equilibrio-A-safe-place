@@ -69,7 +69,7 @@ import com.equilibrio.ui.components.ExpandedHexagonRadarChart
 import com.equilibrio.ui.components.bouncyClick
 import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.equilibrioColors
 import kotlinx.coroutines.delay
 
@@ -283,8 +283,7 @@ fun ReportHubScreen(
             Text(
               text = "“${report.wisdomQuote}”",
               style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = EditorialSerif,
-                fontStyle = FontStyle.Italic,
+                fontFamily = Manrope,
                 lineHeight = 26.sp
               ),
               color = eqColors.textSecondary,
@@ -381,7 +380,7 @@ fun ReportHubScreen(
             Text(
               text = "Preparando tu hexágono",
               style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = EditorialSerif,
+                fontFamily = Manrope,
                 fontWeight = FontWeight.Bold
               ),
               color = eqColors.textPrimary
@@ -426,7 +425,7 @@ private fun ReportHubHeader(
       Text(
         text = "Equilibrio",
         style = MaterialTheme.typography.headlineMedium.copy(
-          fontFamily = EditorialSerif,
+          fontFamily = Manrope,
           fontWeight = FontWeight.Bold
         ),
         color = eqColors.textPrimary
@@ -520,7 +519,7 @@ private fun DimensionOptionRow(
     Text(
       text = "${diagnostic.score}",
       style = MaterialTheme.typography.titleMedium.copy(
-        fontFamily = EditorialSerif,
+        fontFamily = Manrope,
         fontWeight = FontWeight.Bold
       ),
       color = accent

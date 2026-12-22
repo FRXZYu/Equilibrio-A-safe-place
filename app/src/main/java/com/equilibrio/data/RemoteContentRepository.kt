@@ -2,33 +2,38 @@ package com.equilibrio.data
 
 import android.content.Context
 import com.equilibrio.R
+import com.equilibrio.model.RemoteBadge
 import com.equilibrio.model.RemoteDailyMessage
 import com.equilibrio.model.RemoteMissionIdea
 import com.equilibrio.model.RemoteWeeklyChallenge
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Contenido "vivo" escrito desde Firestore para que la app cambie sin publicar
- * un APK: mensajes del día, reto semanal e ideas de misión.
+ * Contenido "vivo" editado desde la consola de Firestore para que la app cambie
+ * sin publicar un APK: mensajes del día, reto semanal, ideas de misión e insignias.
  *
- * Colecciones:
+ * Fuente compartida (la ve todo el mundo, la escribe el autor desde la consola):
  *  - contentMessages/{yyyy-MM-dd}: { title, body }
  *  - contentWeekly/{seedKey}:      { dimensionIndex, title, summary, description, steps[], benefit, durationMinutes }
  *  - contentIdeas/{id}:            { title, dimensionIndex, durationMinutes, description, benefit, steps[] }
+ *  - contentBadges/{id}:           { title, description, iconKey, metric, threshold, dimensionIndex }
  *
- * Todo se cachea en SharedPreferences y, si no hay red o no hay documento,
- * la app usa su contenido local de siempre.
+ * Compatibilidad: si el documento compartido no existe se lee la copia antigua
+ * bajo users/{uid}/content*, y si tampoco hay nada se usa el contenido local.
+ * Todo se cachea en SharedPreferences.
  */
 object RemoteContentRepository {
   private const val PREFS = "remote_content_cache"
   private const val KEY_MESSAGE_PREFIX = "daily_message_"
   private const val KEY_WEEKLY_PREFIX = "weekly_challenge_"
   private const val KEY_IDEAS = "mission_ideas"
+  private const val KEY_BADGES = "badges"
 
   private fun prefs(context: Context) =
     context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -81,7 +86,29 @@ object RemoteContentRepository {
     }.getOrDefault(emptyList())
   }
 
-  /** Descarga el contenido del día/semana. Nunca lanza: si falla, se usa la caché. */
+  fun cachedBadges(context: Context): List<RemoteBadge> {
+    val raw = prefs(context).getString(KEY_BADGES, null) ?: return emptyList()
+    return runCatching {
+      val array = JSONArray(raw)
+      (0 until array.length()).mapNotNull { index ->
+        val json = array.optJSONObject(index) ?: return@mapNotNull null
+        val id = json.optString("id").trim()
+        val title = json.optString("title").trim()
+        if (id.isBlank() || title.isBlank()) return@mapNotNull null
+        RemoteBadge(
+          id = id,
+          title = title,
+          description = json.optString("description"),
+          iconKey = json.optString("iconKey"),
+          metric = json.optString("metric").ifBlank { "completions" },
+          threshold = json.optInt("threshold", 1).coerceIn(1, 10000),
+          dimensionIndex = json.optInt("dimensionIndex", -1)
+        )
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  /** Descarga el contenido del día/semana y las insignias. Nunca lanza: si falla, se usa la caché. */
   suspend fun refresh(context: Context, todayKey: String, weekSeedKey: String) {
     val appContext = context.applicationContext
     if (runCatching { FirebaseApp.getApps(appContext).isEmpty() }.getOrDefault(true)) return
@@ -89,52 +116,101 @@ object RemoteContentRepository {
     val db = runCatching {
       FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
     }.getOrNull() ?: return
-    val userRef = db.collection("users").document(uid)
     val editor = prefs(appContext).edit()
 
     runCatching {
-      val doc = userRef.collection("contentMessages").document(todayKey).get().await()
-      if (doc.exists()) {
-        val payload = JSONObject()
-          .put("title", doc.getString("title").orEmpty())
-          .put("body", doc.getString("body").orEmpty())
-        editor.putString(KEY_MESSAGE_PREFIX + todayKey, payload.toString())
+      val doc = firstExistingDoc(db, uid, "contentMessages", todayKey) ?: return@runCatching
+      val payload = JSONObject()
+        .put("title", doc.getString("title").orEmpty())
+        .put("body", doc.getString("body").orEmpty())
+      editor.putString(KEY_MESSAGE_PREFIX + todayKey, payload.toString())
+    }
+
+    runCatching {
+      val doc = firstExistingDoc(db, uid, "contentWeekly", weekSeedKey) ?: return@runCatching
+      val payload = JSONObject()
+        .put("dimensionIndex", (doc.getLong("dimensionIndex") ?: 0L).toInt())
+        .put("title", doc.getString("title").orEmpty())
+        .put("summary", doc.getString("summary").orEmpty())
+        .put("description", doc.getString("description").orEmpty())
+        .put("steps", JSONArray(doc.get("steps") as? List<*> ?: emptyList<Any>()))
+        .put("benefit", doc.getString("benefit").orEmpty())
+        .put("durationMinutes", (doc.getLong("durationMinutes") ?: 10L).toInt())
+      editor.putString(KEY_WEEKLY_PREFIX + weekSeedKey, payload.toString())
+    }
+
+    runCatching {
+      val docs = readCollection(db, uid, "contentIdeas", limit = 20)
+      if (docs.isNotEmpty()) {
+        val array = JSONArray()
+        docs.forEach { doc ->
+          val json = JSONObject()
+            .put("id", doc.id)
+            .put("title", doc.getString("title").orEmpty())
+            .put("dimensionIndex", (doc.getLong("dimensionIndex") ?: 0L).toInt())
+            .put("durationMinutes", (doc.getLong("durationMinutes") ?: 10L).toInt())
+            .put("description", doc.getString("description").orEmpty())
+            .put("benefit", doc.getString("benefit").orEmpty())
+            .put("steps", JSONArray(doc.get("steps") as? List<*> ?: emptyList<Any>()))
+          array.put(json)
+        }
+        editor.putString(KEY_IDEAS, array.toString())
       }
     }
 
     runCatching {
-      val doc = userRef.collection("contentWeekly").document(weekSeedKey).get().await()
-      if (doc.exists()) {
-        val payload = JSONObject()
-          .put("dimensionIndex", (doc.getLong("dimensionIndex") ?: 0L).toInt())
-          .put("title", doc.getString("title").orEmpty())
-          .put("summary", doc.getString("summary").orEmpty())
-          .put("description", doc.getString("description").orEmpty())
-          .put("steps", JSONArray(doc.get("steps") as? List<*> ?: emptyList<Any>()))
-          .put("benefit", doc.getString("benefit").orEmpty())
-          .put("durationMinutes", (doc.getLong("durationMinutes") ?: 10L).toInt())
-        editor.putString(KEY_WEEKLY_PREFIX + weekSeedKey, payload.toString())
+      val docs = readCollection(db, uid, "contentBadges", limit = 50)
+      if (docs.isNotEmpty()) {
+        val array = JSONArray()
+        docs.forEach { doc ->
+          val title = doc.getString("title").orEmpty().trim()
+          if (title.isBlank()) return@forEach
+          val json = JSONObject()
+            .put("id", doc.id)
+            .put("title", title)
+            .put("description", doc.getString("description").orEmpty())
+            .put("iconKey", doc.getString("iconKey").orEmpty())
+            .put("metric", doc.getString("metric").orEmpty())
+            .put("threshold", (doc.getLong("threshold") ?: 1L).toInt())
+            .put("dimensionIndex", (doc.getLong("dimensionIndex") ?: -1L).toInt())
+          array.put(json)
+        }
+        editor.putString(KEY_BADGES, array.toString())
       }
-    }
-
-    runCatching {
-      val docs = userRef.collection("contentIdeas").limit(20).get().await().documents
-      val array = JSONArray()
-      docs.forEach { doc ->
-        val json = JSONObject()
-          .put("id", doc.id)
-          .put("title", doc.getString("title").orEmpty())
-          .put("dimensionIndex", (doc.getLong("dimensionIndex") ?: 0L).toInt())
-          .put("durationMinutes", (doc.getLong("durationMinutes") ?: 10L).toInt())
-          .put("description", doc.getString("description").orEmpty())
-          .put("benefit", doc.getString("benefit").orEmpty())
-          .put("steps", JSONArray(doc.get("steps") as? List<*> ?: emptyList<Any>()))
-        array.put(json)
-      }
-      if (docs.isNotEmpty()) editor.putString(KEY_IDEAS, array.toString())
     }
 
     editor.apply()
+  }
+
+  private suspend fun firstExistingDoc(
+    db: FirebaseFirestore,
+    uid: String,
+    collection: String,
+    documentId: String
+  ): DocumentSnapshot? {
+    val shared = runCatching {
+      db.collection(collection).document(documentId).get().await()
+    }.getOrNull()
+    if (shared != null && shared.exists()) return shared
+    return runCatching {
+      db.collection("users").document(uid).collection(collection).document(documentId).get().await()
+    }.getOrNull()?.takeIf { it.exists() }
+  }
+
+  private suspend fun readCollection(
+    db: FirebaseFirestore,
+    uid: String,
+    collection: String,
+    limit: Int
+  ): List<DocumentSnapshot> {
+    val shared = runCatching {
+      db.collection(collection).limit(limit.toLong()).get().await().documents
+    }.getOrNull().orEmpty()
+    if (shared.isNotEmpty()) return shared
+    return runCatching {
+      db.collection("users").document(uid).collection(collection)
+        .limit(limit.toLong()).get().await().documents
+    }.getOrNull().orEmpty()
   }
 
   private fun JSONArray?.toStringList(): List<String> {
@@ -142,80 +218,5 @@ object RemoteContentRepository {
     return (0 until length()).mapNotNull { index ->
       (opt(index) as? String)?.trim()?.takeIf { it.isNotEmpty() }
     }
-  }
-
-  private fun userContentRef(context: Context, collection: String): com.google.firebase.firestore.CollectionReference? {
-    val appContext = context.applicationContext
-    if (runCatching { FirebaseApp.getApps(appContext).isEmpty() }.getOrDefault(true)) return null
-    val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return null
-    val db = runCatching {
-      FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
-    }.getOrNull() ?: return null
-    return db.collection("users").document(uid).collection(collection)
-  }
-
-  /** Publica el mensaje del día y lo deja en caché para mostrarlo al instante. */
-  suspend fun publishDailyMessage(
-    context: Context,
-    dateKey: String,
-    title: String,
-    body: String
-  ): Result<Unit> = runCatching {
-    require(dateKey.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Fecha inválida: usa yyyy-MM-dd" }
-    require(title.isNotBlank() || body.isNotBlank()) { "Escribe un mensaje" }
-    val ref = userContentRef(context, "contentMessages") ?: error("Inicia sesión para publicar")
-
-    ref.document(dateKey).set(
-      mapOf(
-        "title" to title.trim().take(120),
-        "body" to body.trim().take(600),
-        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
-      )
-    ).await()
-
-    val payload = JSONObject()
-      .put("title", title.trim())
-      .put("body", body.trim())
-    prefs(context).edit().putString(KEY_MESSAGE_PREFIX + dateKey, payload.toString()).apply()
-  }
-
-  /** Publica el reto de la semana actual y lo deja en caché. */
-  suspend fun publishWeeklyChallenge(
-    context: Context,
-    dimensionIndex: Int,
-    title: String,
-    summary: String,
-    description: String,
-    steps: List<String>,
-    benefit: String,
-    durationMinutes: Int
-  ): Result<Unit> = runCatching {
-    require(title.isNotBlank()) { "El reto necesita un título" }
-    val ref = userContentRef(context, "contentWeekly") ?: error("Inicia sesión para publicar")
-    val seedKey = com.equilibrio.domain.WeeklyChallengeProvider.currentIsoWeekSeed().seedKey
-    val cleanSteps = steps.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
-
-    ref.document(seedKey).set(
-      mapOf(
-        "dimensionIndex" to dimensionIndex.coerceIn(0, 5),
-        "title" to title.trim().take(120),
-        "summary" to summary.trim().take(160),
-        "description" to description.trim().take(600),
-        "steps" to cleanSteps,
-        "benefit" to benefit.trim().take(300),
-        "durationMinutes" to durationMinutes.coerceIn(1, 120),
-        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
-      )
-    ).await()
-
-    val payload = JSONObject()
-      .put("dimensionIndex", dimensionIndex.coerceIn(0, 5))
-      .put("title", title.trim())
-      .put("summary", summary.trim())
-      .put("description", description.trim())
-      .put("steps", JSONArray(cleanSteps))
-      .put("benefit", benefit.trim())
-      .put("durationMinutes", durationMinutes.coerceIn(1, 120))
-    prefs(context).edit().putString(KEY_WEEKLY_PREFIX + seedKey, payload.toString()).apply()
   }
 }

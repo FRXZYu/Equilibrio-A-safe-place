@@ -27,3 +27,22 @@ data class RemoteMissionIdea(
   val benefit: String = "",
   val steps: List<String> = emptyList()
 )
+
+/**
+ * Insignia configurada desde Firestore. La app calcula el progreso con las
+ * estadísticas locales según [metric]:
+ * - `completions`: misiones completadas.
+ * - `streak`: racha activa en días.
+ * - `custom_missions`: misiones propias creadas.
+ * - `harmony`: porcentaje de armonía actual.
+ * - `dimension_score`: puntaje real de la dimensión [dimensionIndex].
+ */
+data class RemoteBadge(
+  val id: String,
+  val title: String,
+  val description: String = "",
+  val iconKey: String = "",
+  val metric: String = "completions",
+  val threshold: Int = 1,
+  val dimensionIndex: Int = -1
+)

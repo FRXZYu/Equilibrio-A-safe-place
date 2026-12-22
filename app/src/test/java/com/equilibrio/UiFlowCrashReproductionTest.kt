@@ -153,7 +153,7 @@ class UiFlowCrashReproductionTest {
   }
 
   @Test
-  fun flow3_perfil_updates_name_and_hides_goal_and_zodiac() {
+  fun flow3_perfil_inline_edits_name_from_hero_card() {
     var savedName = ""
     setHomeContent(
       onIdentitySaved = { name, _, _ ->
@@ -165,17 +165,17 @@ class UiFlowCrashReproductionTest {
     composeRule.onNodeWithTag("settings_screen_root").assertIsDisplayed()
 
     composeRule.waitUntil(5000) {
-      composeRule.onAllNodesWithTag("settings_section_profile").fetchSemanticsNodes().isNotEmpty()
+      composeRule.onAllNodesWithTag("btn_profile_card_edit").fetchSemanticsNodes().isNotEmpty()
     }
-    composeRule.onNodeWithTag("settings_section_profile").performScrollTo().performClick()
+    composeRule.onNodeWithTag("btn_profile_card_edit").performClick()
     composeRule.waitForIdle()
 
     assertTrue(composeRule.onAllNodesWithTag("btn_settings_edit_monthly_goal").fetchSemanticsNodes().isEmpty())
     assertTrue(composeRule.onAllNodesWithText("Signo zodiacal").fetchSemanticsNodes().isEmpty())
 
-    composeRule.onNodeWithTag("input_settings_profile_name").performTextClearance()
-    composeRule.onNodeWithTag("input_settings_profile_name").performTextInput("Andrea G.")
-    composeRule.onNodeWithTag("btn_save_profile_identity").performClick()
+    composeRule.onNodeWithTag("input_profile_card_name").performTextClearance()
+    composeRule.onNodeWithTag("input_profile_card_name").performTextInput("Andrea G.")
+    composeRule.onNodeWithTag("btn_profile_card_edit").performClick()
     composeRule.waitForIdle()
     assertEquals("Andrea G.", savedName)
   }
@@ -431,8 +431,9 @@ class UiFlowCrashReproductionTest {
     composeRule.onNodeWithTag("settings_screen_root").assertIsDisplayed()
     composeRule.onNodeWithTag("profile_hero_card").assertIsDisplayed()
     composeRule.onNodeWithTag("profile_card_name").assertIsDisplayed()
-    assertTrue(composeRule.onAllNodesWithTag("profile_card_goal_chip").fetchSemanticsNodes().isEmpty())
+    composeRule.onNodeWithTag("profile_card_goal").assertIsDisplayed()
     composeRule.onNodeWithTag("btn_profile_card_edit").assertIsDisplayed()
+    assertTrue(composeRule.onAllNodesWithTag("btn_profile_card_photo").fetchSemanticsNodes().isEmpty())
 
     val cardBounds = composeRule.onNodeWithTag("profile_hero_card").getUnclippedBoundsInRoot()
     val cardW = (cardBounds.right - cardBounds.left).value
@@ -445,7 +446,6 @@ class UiFlowCrashReproductionTest {
     assertTrue(composeRule.onAllNodesWithTag("quick_action_appearance").fetchSemanticsNodes().isEmpty())
 
     composeRule.onNodeWithTag("card_save_in_cloud").performScrollTo().assertIsDisplayed()
-    composeRule.onNodeWithTag("settings_section_profile").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("settings_section_shop").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("settings_section_sync").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("settings_section_appearance").performScrollTo().assertIsDisplayed()
@@ -461,35 +461,33 @@ class UiFlowCrashReproductionTest {
   }
 
   @Test
-  fun profile_card_inline_edit_cancel_restores_and_save_persists() {
+  fun profile_card_inline_edit_saves_name_and_goal_with_check_button() {
     var savedName = ""
+    var savedGoal = ""
     setHomeContent(
-      onIdentitySaved = { name, _, _ -> savedName = name }
+      onIdentitySaved = { name, _, _ -> savedName = name },
+      onGoalSaved = { goal, _ -> savedGoal = goal }
     )
 
     composeRule.onNodeWithTag("btn_hoy_settings").performClick()
     composeRule.waitForIdle()
 
-    // Cancelar restaura sin persistir
+    // El lápiz abre la edición: nombre y meta aparecen bajo el bloque desplazado
     composeRule.onNodeWithTag("btn_profile_card_edit").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("input_profile_card_name").performTextClearance()
-    composeRule.onNodeWithTag("input_profile_card_name").performTextInput("Temporal")
-    composeRule.onNodeWithTag("btn_profile_card_cancel").performClick()
-    composeRule.waitForIdle()
-    assertEquals("", savedName)
-    composeRule.onNodeWithTag("profile_card_name").assertIsDisplayed()
-
-    // Guardar persiste nombre y vuelve a la vista normal
-    composeRule.onNodeWithTag("btn_profile_card_edit").performClick()
-    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("btn_profile_card_photo").assertIsDisplayed()
+    composeRule.onNodeWithTag("profile_card_edit_box").assertIsDisplayed()
     composeRule.onNodeWithTag("input_profile_card_name").performTextClearance()
     composeRule.onNodeWithTag("input_profile_card_name").performTextInput("Andrea Sol")
-    assertTrue(composeRule.onAllNodesWithTag("input_profile_card_goal").fetchSemanticsNodes().isEmpty())
-    composeRule.onNodeWithTag("btn_profile_card_save").performClick()
+    composeRule.onNodeWithTag("input_profile_card_goal").performTextClearance()
+    composeRule.onNodeWithTag("input_profile_card_goal").performTextInput("Dormir 8 horas")
+
+    // El mismo botón ahora es el ganchito de guardar
+    composeRule.onNodeWithTag("btn_profile_card_edit").performClick()
     composeRule.waitForIdle()
 
     assertEquals("Andrea Sol", savedName)
+    assertEquals("Dormir 8 horas", savedGoal)
     composeRule.onNodeWithTag("profile_card_name").assertIsDisplayed()
   }
 
@@ -524,7 +522,7 @@ class UiFlowCrashReproductionTest {
     val cardBounds = composeRule.onNodeWithTag("profile_hero_card").getUnclippedBoundsInRoot()
     val cardW = (cardBounds.right - cardBounds.left).value
     val cardH = (cardBounds.bottom - cardBounds.top).value
-    assertTrue("Expected compact hero card ~320dp, got $cardW", cardW in 300f..340f)
+    assertTrue("Expected full-width hero card ~379dp, got $cardW", cardW in 360f..400f)
     assertTrue("Expected 4:5 aspect ratio, got ${cardH / cardW}", abs((cardH / cardW) - 1.25f) < 0.05f)
 
     // Botón editar solo icono (sin texto "Editar" ni "Editando" en píldora)
@@ -535,12 +533,12 @@ class UiFlowCrashReproductionTest {
     assertTrue(composeRule.onAllNodesWithText("Editar").fetchSemanticsNodes().isEmpty())
     assertTrue(composeRule.onAllNodesWithText("Editando").fetchSemanticsNodes().isEmpty())
 
-    // Nombre en la esquina inferior izquierda dentro de la tarjeta (sin chip de meta)
+    // Nombre en la esquina inferior izquierda dentro de la tarjeta, con la meta debajo
     val nameBounds = composeRule.onNodeWithTag("profile_card_name").getUnclippedBoundsInRoot()
     assertTrue(nameBounds.top.value > cardBounds.top.value + (cardH * 0.45f))
     assertTrue(nameBounds.bottom.value <= cardBounds.bottom.value)
     assertTrue(abs((nameBounds.left - cardBounds.left).value) <= 28f)
-    assertTrue(composeRule.onAllNodesWithTag("profile_card_goal_chip").fetchSemanticsNodes().isEmpty())
+    composeRule.onNodeWithTag("profile_card_goal").assertIsDisplayed()
 
     // Regresar a Hoy deja el avatar exactamente en su posición de origen
     composeRule.onNodeWithTag("btn_settings_back").performClick()

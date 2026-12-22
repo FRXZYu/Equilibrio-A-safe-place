@@ -84,7 +84,7 @@ import com.equilibrio.data.PendingGoogleLink
 import com.equilibrio.ui.components.EquilibrioRestorationSkeleton
 import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.equilibrioColors
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -312,7 +312,7 @@ fun EmailAuthScreen(
 
           Text(
             text = "Equilibrio",
-            fontFamily = EditorialSerif,
+            fontFamily = Manrope,
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
             color = eqColors.loginInk
@@ -333,7 +333,7 @@ fun EmailAuthScreen(
               } else {
                 "Crea tu cuenta\ncon correo"
               },
-              fontFamily = EditorialSerif,
+              fontFamily = Manrope,
               fontWeight = FontWeight.Medium,
               fontSize = 32.sp,
               lineHeight = 38.sp,

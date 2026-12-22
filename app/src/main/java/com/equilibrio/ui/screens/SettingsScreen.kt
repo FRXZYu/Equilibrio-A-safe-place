@@ -141,7 +141,7 @@ import com.equilibrio.ui.components.bouncyScale
 import com.equilibrio.ui.components.equilibrioSpring
 import com.equilibrio.ui.components.rememberAnimatorDurationScale
 import com.equilibrio.ui.components.rememberBounceInteractionSource
-import com.equilibrio.ui.theme.EditorialSerif
+import com.equilibrio.ui.theme.Manrope
 import com.equilibrio.ui.theme.equilibrioColors
 import com.equilibrio.updater.AppUpdateManager
 import com.equilibrio.updater.AppUpdateState
@@ -154,11 +154,6 @@ enum class SettingsSection(
   val subtitle: String,
   val icon: ImageVector
 ) {
-  PROFILE(
-    title = "Perfil",
-    subtitle = "Tu nombre y foto de perfil",
-    icon = Icons.Outlined.Person
-  ),
   SHOP(
     title = "Tienda EXP",
     subtitle = "Temas, marcos y pausa de racha",
@@ -184,7 +179,6 @@ enum class SettingsSection(
 enum class SettingsSheet {
   APPEARANCE,
   UPDATES,
-  MESSAGES,
   ABOUT
 }
 
@@ -199,6 +193,7 @@ fun SettingsScreen(
   onUpdateNotificationPreferences: (NotificationPreferences) -> Unit,
   onUpdateProfileIdentity: (name: String, zodiacSign: String, zodiacSymbol: String) -> Unit,
   onUpdateProfilePhoto: (String?) -> Unit = {},
+  onUpdateGoal: (String) -> Unit = {},
   onShowFeedback: (String) -> Unit,
   onSyncNow: (onComplete: (Boolean, String) -> Unit) -> Unit = { cb -> cb(true, "Sincronizado") },
   unlockedCosmeticIds: Set<String> = emptySet(),
@@ -268,14 +263,16 @@ fun SettingsScreen(
           onOpenSheet = { sheet ->
             activeSheet = sheet
           },
-          onSaveProfileInline = { newName ->
+          onSaveProfileInline = { newName, newGoal ->
             onUpdateProfileIdentity(
               newName,
               userProfile.zodiacSign,
               userProfile.zodiacSymbol
             )
+            onUpdateGoal(newGoal)
             onShowFeedback("Perfil actualizado")
           },
+          onUpdateProfilePhoto = onUpdateProfilePhoto,
           onConnectCloud = onConnectCloud,
           onSignOut = onSignOut,
           onDeleteAccount = onDeleteAccount,
@@ -315,20 +312,6 @@ fun SettingsScreen(
               verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
               when (section) {
-                SettingsSection.PROFILE -> {
-                  ProfileDetailScreen(
-                    userProfile = userProfile,
-                    onSaveName = { name ->
-                      onUpdateProfileIdentity(name, userProfile.zodiacSign, userProfile.zodiacSymbol)
-                      onShowFeedback("Perfil actualizado")
-                    },
-                    onUpdatePhoto = { photoUri ->
-                      onUpdateProfilePhoto(photoUri)
-                      onShowFeedback(if (photoUri == null) "Foto quitada" else "Foto actualizada")
-                    }
-                  )
-                }
-
                 SettingsSection.SHOP -> {
                   ShopDetailScreen(
                     userProfile = userProfile,
@@ -420,10 +403,6 @@ fun SettingsScreen(
             UpdatesBottomSheetContent()
           }
 
-          SettingsSheet.MESSAGES -> {
-            MessagesEditorSheetContent()
-          }
-
           SettingsSheet.ABOUT -> {
             AboutBottomSheetContent()
           }
@@ -474,7 +453,7 @@ private fun SettingsLargeHeader(
       Text(
         text = title,
         style = MaterialTheme.typography.displayLarge.copy(
-          fontFamily = EditorialSerif,
+          fontFamily = Manrope,
           fontSize = 32.sp,
           lineHeight = 38.sp,
           fontWeight = FontWeight.Bold
@@ -492,231 +471,6 @@ private fun SettingsLargeHeader(
         overflow = TextOverflow.Ellipsis
       )
     }
-  }
-}
-
-// ==========================================
-// 1. PERFIL: FOTO Y NOMBRE (SIN ZODÍACO NI META)
-// ==========================================
-@Composable
-private fun ProfileDetailScreen(
-  userProfile: UserProfile,
-  onSaveName: (String) -> Unit,
-  onUpdatePhoto: (String?) -> Unit
-) {
-  val eqColors = MaterialTheme.equilibrioColors
-  val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  val haptic = LocalHapticFeedback.current
-  var editedName by remember(userProfile.name) { mutableStateOf(userProfile.name) }
-  var currentPhoto by remember(userProfile.photoUri) { mutableStateOf(userProfile.photoUri) }
-  var photoLoadFailed by remember(currentPhoto) { mutableStateOf(false) }
-  var isSavingPhoto by remember { mutableStateOf(false) }
-
-  val photoPickerLauncher = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.PickVisualMedia()
-  ) { pickedUri ->
-    if (pickedUri != null) {
-      isSavingPhoto = true
-      scope.launch {
-        val durable = withContext(Dispatchers.IO) {
-          ProfilePhotoStorage.persistPickedPhotoToInternalStorage(context, pickedUri) ?: pickedUri.toString()
-        }
-        currentPhoto = durable
-        photoLoadFailed = false
-        isSavingPhoto = false
-        onUpdatePhoto(durable)
-      }
-    }
-  }
-
-  val saveIdentityInteraction = rememberBounceInteractionSource()
-  val changePhotoInteraction = rememberBounceInteractionSource()
-  val removePhotoInteraction = rememberBounceInteractionSource()
-
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SettingsOverlineLabel(text = "FOTO DE PERFIL")
-    Surface(
-      shape = RoundedCornerShape(22.dp),
-      color = eqColors.surfaceCard,
-      border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
-      modifier = Modifier.fillMaxWidth()
-    ) {
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-      ) {
-        Surface(
-          shape = CircleShape,
-          color = eqColors.surfaceVariant,
-          border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
-          modifier = Modifier.size(64.dp)
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            val resolvedDetailPhoto = remember(currentPhoto) {
-              ProfilePhotoStorage.resolveHighResPhotoUrl(currentPhoto)
-            }
-            if (!resolvedDetailPhoto.isNullOrBlank() && !photoLoadFailed) {
-              AsyncImage(
-                model = resolvedDetailPhoto,
-                contentDescription = "Foto de perfil actual",
-                contentScale = ContentScale.Crop,
-                alignment = BiasAlignment(0f, -0.35f),
-                onError = { photoLoadFailed = true },
-                modifier = Modifier
-                  .fillMaxSize()
-                  .clip(CircleShape)
-              )
-            } else {
-              Text(
-                text = editedName.trim().firstOrNull()?.uppercase() ?: "E",
-                style = MaterialTheme.typography.titleLarge.copy(
-                  fontFamily = EditorialSerif,
-                  fontWeight = FontWeight.Bold
-                ),
-                color = eqColors.textPrimary
-              )
-            }
-          }
-        }
-
-        Column(
-          modifier = Modifier.weight(1f),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          Text(
-            text = if (currentPhoto.isNullOrBlank()) "Sin foto asignada" else "Tu retrato actual",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = eqColors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-          )
-          Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            TextButton(
-              onClick = {
-                if (!isSavingPhoto) {
-                  haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                  runCatching {
-                    photoPickerLauncher.launch(
-                      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                  }
-                }
-              },
-              enabled = !isSavingPhoto,
-              interactionSource = changePhotoInteraction,
-              contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-              modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .bouncyScale(changePhotoInteraction, scaleDown = 0.96f)
-                .testTag("btn_settings_change_photo")
-            ) {
-              Text(
-                text = if (isSavingPhoto) "Guardando..." else if (currentPhoto.isNullOrBlank()) "Elegir foto" else "Cambiar foto",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = eqColors.accentText
-              )
-            }
-
-            if (!currentPhoto.isNullOrBlank()) {
-              TextButton(
-                onClick = {
-                  haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                  currentPhoto = null
-                  onUpdatePhoto(null)
-                },
-                interactionSource = removePhotoInteraction,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                modifier = Modifier
-                  .minimumInteractiveComponentSize()
-                  .bouncyScale(removePhotoInteraction, scaleDown = 0.96f)
-                  .testTag("btn_settings_remove_photo")
-              ) {
-                Text(
-                  text = "Quitar",
-                  style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                  color = eqColors.alertText
-                )
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SettingsOverlineLabel(text = "IDENTIDAD")
-    Surface(
-      shape = RoundedCornerShape(22.dp),
-      color = eqColors.surfaceCard,
-      border = BorderStroke(0.8.dp, eqColors.hairlineBorder),
-      modifier = Modifier.fillMaxWidth()
-    ) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-      ) {
-        Text(
-          text = "Nombre",
-          style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-          color = eqColors.textSecondary
-        )
-        TextField(
-          value = editedName,
-          onValueChange = { editedName = it },
-          placeholder = { Text("¿Cómo prefieres que te llamemos?") },
-          singleLine = true,
-          shape = RoundedCornerShape(14.dp),
-          colors = TextFieldDefaults.colors(
-            focusedContainerColor = eqColors.surfaceVariant,
-            unfocusedContainerColor = eqColors.surfaceVariant,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            focusedTextColor = eqColors.textPrimary,
-            unfocusedTextColor = eqColors.textPrimary,
-            focusedPlaceholderColor = eqColors.textTertiary,
-            unfocusedPlaceholderColor = eqColors.textTertiary,
-            cursorColor = eqColors.accentPrimary
-          ),
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("input_settings_profile_name")
-        )
-      }
-    }
-  }
-
-  // Máximo un botón primario por pantalla
-  Button(
-    onClick = {
-      haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-      onSaveName(editedName.trim())
-    },
-    enabled = editedName.isNotBlank(),
-    interactionSource = saveIdentityInteraction,
-    shape = RoundedCornerShape(50),
-    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-    colors = ButtonDefaults.buttonColors(
-      containerColor = eqColors.ctaPill,
-      contentColor = eqColors.onCtaPill
-    ),
-    contentPadding = PaddingValues(vertical = 15.dp),
-    modifier = Modifier
-      .fillMaxWidth()
-      .minimumInteractiveComponentSize()
-      .bouncyScale(saveIdentityInteraction, scaleDown = 0.96f)
-      .testTag("btn_save_profile_identity")
-  ) {
-    Text("Guardar cambios", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
   }
 }
 
@@ -1230,7 +984,7 @@ private fun ShopDetailScreen(
         Text(
           text = "Tu EXP: ${userProfile.exp}",
           style = MaterialTheme.typography.headlineSmall.copy(
-            fontFamily = EditorialSerif,
+            fontFamily = Manrope,
             fontWeight = FontWeight.Bold,
             fontFeatureSettings = "tnum"
           ),
@@ -1902,7 +1656,7 @@ private fun AppearanceBottomSheetContent(
       Text(
         text = "Apariencia",
         style = MaterialTheme.typography.headlineLarge.copy(
-          fontFamily = EditorialSerif,
+          fontFamily = Manrope,
           fontSize = 28.sp,
           fontWeight = FontWeight.Bold
         ),
@@ -2123,7 +1877,7 @@ private fun UpdatesBottomSheetContent() {
       Text(
         text = "Actualizaciones",
         style = MaterialTheme.typography.headlineLarge.copy(
-          fontFamily = EditorialSerif,
+          fontFamily = Manrope,
           fontSize = 28.sp,
           fontWeight = FontWeight.Bold
         ),
@@ -2588,7 +2342,7 @@ private fun AboutBottomSheetContent() {
         Text(
           text = "Equilibrio",
           style = MaterialTheme.typography.displayLarge.copy(
-            fontFamily = EditorialSerif,
+            fontFamily = Manrope,
             fontWeight = FontWeight.Bold,
             fontSize = 32.sp
           ),
@@ -2600,7 +2354,7 @@ private fun AboutBottomSheetContent() {
         Text(
           text = "Equilibrio está exclusivamente hecha para Kirenia Gutiérrez. Con amor, Juan Burdick",
           style = MaterialTheme.typography.titleLarge.copy(
-            fontFamily = EditorialSerif,
+            fontFamily = Manrope,
             fontSize = 20.sp,
             lineHeight = 28.sp,
             fontWeight = FontWeight.Medium
